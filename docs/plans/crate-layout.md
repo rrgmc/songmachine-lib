@@ -5,10 +5,11 @@ which code moves in from the three applications: KaraokeMachine (`km-`), PianoMa
 TickTapDrum (`dm-`). Each application holds copies of the others' code today. PianoMachine lists its
 copies in its `docs/architecture/from-karaokemachine.md`. This plan ends those copies.
 
-**How it is used.** Other agents carry out the milestones. Each milestone is one pull request
-here, plus one pull request in each application it switches over. The naming rules move into
-`docs/decisions/repository.md` at milestone 0. After that, that file is where they are kept, and
-this plan only tracks progress. Delete the plan in the change that finishes the last milestone.
+**How it is used.** Other agents carry out the milestones. Each milestone merges directly to
+`master` from a worktree here (`stage: early`), plus the matching switch in each application. The
+standing rules now live in [`docs/decisions/repository.md`](../decisions/repository.md) and the
+layer table in [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md); this plan tracks the moves. Delete the
+plan in the change that finishes the last milestone.
 
 ## The rules
 
@@ -85,20 +86,20 @@ on any dependency that breaks the table below. It runs first in `task check`.
 
 ### 0. The skeleton
 
-- [ ] `Cargo.toml` workspace with `members = ["crates/*/*"]`, `rust-toolchain.toml`,
+- [x] `Cargo.toml` workspace with `members = ["crates/*/*"]`, `rust-toolchain.toml`,
       `rustfmt.toml`, `LICENSE` (MIT, as in PianoMachine and TickTapDrum; KaraokeMachine's
-      `MIT OR Apache-2.0` accepts an MIT dependency), `.gitignore` (`target/`, `.claude/worktrees/`,
-      `CLAUDE.local.md`, `local/`).
-- [x] `AGENTS.md` (conventions and pointers, kept short) and a `CLAUDE.md` that only imports it,
-      as in PianoMachine; a `README.md` for the people using the crates. The `.gitignore` entries
-      are in too. Once `docs/decisions/repository.md` exists, `AGENTS.md` points at it.
-- [ ] `docs/decisions/repository.md` with the rules above, `docs/ARCHITECTURE.md` with the layer
-      table, and `docs/plans/README.md`.
-- [ ] `Taskfile.yml` with `check`: local references, the layers, fmt, clippy `-D warnings`, tests.
-      Also `tools/dev/check-layers.sh` and a check for local references copied from the family.
-- [ ] CI with one required check, `CI ok`, building on Linux on every pull request, plus Windows
-      and macOS on master and on tags. `.github/personal-rules.yml` with `stage: established`.
-- [ ] The first crate lands in milestone 1, since a workspace with no members does not build.
+      `MIT OR Apache-2.0` accepts an MIT dependency), `.gitignore`, `.gitattributes`,
+      `.editorconfig`, `changelog.d/` and `CHANGELOG.md`.
+- [x] `AGENTS.md` (conventions, commands and pointers, kept short) and a `CLAUDE.md` that only
+      imports it, as in PianoMachine; a `README.md` for the people using the crates.
+- [x] `docs/decisions/repository.md` with the rules, `docs/ARCHITECTURE.md` with the layer table,
+      and `docs/plans/README.md`.
+- [x] `Taskfile.yml` with `check`: local references, the layers, fmt, clippy `-D warnings`, tests.
+      Also `tools/dev/check-layers.sh` and `tools/dev/check-no-local-refs.sh`.
+- [x] `.github/personal-rules.yml` with `stage: early` (milestones merge directly to `master` from
+      git worktrees, no PRs or CI yet).
+- [x] The first crate lands in milestone 1, since a workspace with no members does not build (Cargo
+      steps in `Taskfile.yml` and `check-layers.sh` skip cleanly until crates exist).
 
 ### 1. Platform, from PianoMachine
 
@@ -178,8 +179,6 @@ These are not moving, so nobody needs to ask again:
 
 ## Open questions
 
-- **License**: MIT is proposed above. Choose `MIT OR Apache-2.0` instead if KaraokeMachine's dual
-  license should carry over to the code it gives.
 - **KaraokeMachine's logging crates**: PianoMachine logs through `tracing` with its own small
   setup. Moving KaraokeMachine's five logging crates is worth it only if PianoMachine wants a log
   file or a live log view.

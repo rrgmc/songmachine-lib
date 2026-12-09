@@ -37,4 +37,4 @@ sm-ui = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.1.0" }
 
 ## License
 
-MIT is planned. The `LICENSE` file arrives with the plan's milestone 0.
+[MIT](LICENSE).
