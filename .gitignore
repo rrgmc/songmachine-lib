@@ -1,1 +1,4 @@
 .claude/worktrees/
+target/
+CLAUDE.local.md
+local/
