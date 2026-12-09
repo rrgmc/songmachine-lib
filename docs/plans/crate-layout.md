@@ -89,8 +89,9 @@ on any dependency that breaks the table below. It runs first in `task check`.
       `rustfmt.toml`, `LICENSE` (MIT, as in PianoMachine and TickTapDrum; KaraokeMachine's
       `MIT OR Apache-2.0` accepts an MIT dependency), `.gitignore` (`target/`, `.claude/worktrees/`,
       `CLAUDE.local.md`, `local/`).
-- [ ] `AGENTS.md` (conventions and pointers, kept short) and a `CLAUDE.md` that only imports it,
-      as in PianoMachine.
+- [x] `AGENTS.md` (conventions and pointers, kept short) and a `CLAUDE.md` that only imports it,
+      as in PianoMachine; a `README.md` for the people using the crates. The `.gitignore` entries
+      are in too. Once `docs/decisions/repository.md` exists, `AGENTS.md` points at it.
 - [ ] `docs/decisions/repository.md` with the rules above, `docs/ARCHITECTURE.md` with the layer
       table, and `docs/plans/README.md`.
 - [ ] `Taskfile.yml` with `check`: local references, the layers, fmt, clippy `-D warnings`, tests.
