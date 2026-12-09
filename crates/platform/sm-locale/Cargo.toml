@@ -1,0 +1,30 @@
+[package]
+name = "sm-locale"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Which language a surface speaks, and the messages it says in it."
+
+[lints]
+workspace = true
+
+[features]
+# The askama filter, for crates that render markup. **Off by default so display crates do not
+# link a template engine to draw pixels** when they take this crate for their own catalogs.
+askama = ["dep:askama"]
+
+[dependencies]
+# Fluent rather than a table of format strings, because Portuguese needs plural selection and gender
+# agreement a `&'static str` per key cannot express: `1 música` beside `155 músicas`, and an article
+# that changes with the noun it introduces.
+fluent-bundle = { workspace = true }
+# Only for `ast::Entry` and select expressions, so keys and plural rules can be checked on the way
+# into a bundle.
+fluent-syntax = { workspace = true }
+# The language tag, and the matching that turns a browser's `Accept-Language` into one of ours.
+unic-langid = { workspace = true }
+# Optional, behind the feature above: the `|t` filter and the values store it reads a catalog from.
+askama = { workspace = true, optional = true }
