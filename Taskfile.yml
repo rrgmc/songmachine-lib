@@ -1,0 +1,73 @@
+# Everything routine, in one place. `task` alone prints the list.
+#
+#   task                    # the whole list, a line each
+#   task check              # local refs, layer rules, fmt, clippy and tests
+#   task check:local-refs   # reject machine-local paths, LAN addresses and home dirs
+#   task check:layers       # enforce crate placement, naming and layer dependency rules
+#   task fmt                # format the workspace
+#   task lint               # clippy with -D warnings
+#   task test               # run workspace tests
+#   task build              # build workspace crates
+
+version: '3'
+
+silent: true
+
+vars:
+  # The dev scripts are bash, and on Windows a bare `bash` may be WSL's.
+  # Resolve Git Bash from git's own location instead. Override with `SH=...`.
+  SH:
+    sh: '{{if eq OS "windows"}}p=$(git --exec-path); echo "${p%/mingw*}/bin/bash.exe"{{else}}echo bash{{end}}'
+
+env:
+  # SDL3's CMake build still declares an old minimum; newer CMake refuses it without this.
+  CMAKE_POLICY_VERSION_MINIMUM: '3.5'
+
+tasks:
+  default:
+    cmds:
+      - task --list
+
+  check:
+    desc: 'Full check: local references, layer rules, formatting, clippy and tests'
+    cmds:
+      - task: check:local-refs
+      - task: check:layers
+      - task: fmt:check
+      - task: lint
+      - task: test
+
+  check:local-refs:
+    desc: 'Check that no tracked file names a local path, LAN address or home directory'
+    cmds:
+      - '"{{.SH}}" tools/dev/check-no-local-refs.sh'
+
+  check:layers:
+    desc: 'Check crate placement, naming, internal layer edges and allowed heavy dependencies'
+    cmds:
+      - '"{{.SH}}" tools/dev/check-layers.sh'
+
+  fmt:
+    desc: 'Format the workspace'
+    cmds:
+      - '"{{.SH}}" -c ''shopt -s nullglob; m=(crates/*/*/Cargo.toml); if [ ${#m[@]} -eq 0 ]; then echo "fmt: no crates yet (skipped)"; else cargo fmt --all; fi'''
+
+  fmt:check:
+    desc: 'Check workspace formatting'
+    cmds:
+      - '"{{.SH}}" -c ''shopt -s nullglob; m=(crates/*/*/Cargo.toml); if [ ${#m[@]} -eq 0 ]; then echo "fmt: no crates yet (skipped)"; else cargo fmt --all --check; fi'''
+
+  lint:
+    desc: 'Clippy over every crate, warnings as errors'
+    cmds:
+      - '"{{.SH}}" -c ''shopt -s nullglob; m=(crates/*/*/Cargo.toml); if [ ${#m[@]} -eq 0 ]; then echo "lint: no crates yet (skipped)"; else cargo clippy --workspace --all-targets -- -D warnings; fi'''
+
+  test:
+    desc: 'Run workspace tests'
+    cmds:
+      - '"{{.SH}}" -c ''shopt -s nullglob; m=(crates/*/*/Cargo.toml); if [ ${#m[@]} -eq 0 ]; then echo "test: no crates yet (skipped)"; else cargo test --workspace; fi'''
+
+  build:
+    desc: 'Build every workspace crate'
+    cmds:
+      - '"{{.SH}}" -c ''shopt -s nullglob; m=(crates/*/*/Cargo.toml); if [ ${#m[@]} -eq 0 ]; then echo "build: no crates yet (skipped)"; else cargo build --workspace; fi'''
