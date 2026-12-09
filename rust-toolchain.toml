@@ -1,0 +1,6 @@
+# The one place the compiler version is written down. Exact rather than `stable`, so a new clippy
+# lint cannot fail a check on a branch that changed nothing; raise it in a change of its own,
+# together with `rust-version` in Cargo.toml and the applications' pin.
+[toolchain]
+channel = "1.98.1"
+components = ["rustfmt", "clippy"]
