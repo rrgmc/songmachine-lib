@@ -1,0 +1,20 @@
+[package]
+name = "sm-register"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Associating file types with a program, per user (--register and --unregister)."
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+tracing = { workspace = true }
+
+# HKEY_CURRENT_USER\Software\Classes
+[target.'cfg(windows)'.dependencies]
+windows-registry = { workspace = true }
