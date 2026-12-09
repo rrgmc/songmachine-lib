@@ -9,18 +9,27 @@ coding agent; `CLAUDE.md` only imports it, so edit this file. Machine-local fact
 
 | Read this | To answer |
 |---|---|
-| [`docs/plans/crate-layout.md`](docs/plans/crate-layout.md) | How crates are named and layered, and what moves in, in which order |
-| `docs/decisions/` (from milestone 0) | Why something is the way it is; the naming rules move here |
-| `docs/ARCHITECTURE.md` (from milestone 0) | How it is built |
+| [`docs/decisions/repository.md`](docs/decisions/repository.md) | Why something is the way it is: naming, inclusion, layering, versioning and workflow rules |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | How the workspace is laid out, layered and built |
+| [`docs/plans/crate-layout.md`](docs/plans/crate-layout.md) | What moves in from the three applications, in which order, and current progress |
 | [`README.md`](README.md) | The front page |
 
-Until milestone 0 lands, the plan holds the rules. After that, `docs/decisions/repository.md`
-does, and the plan only tracks the moves.
+## Commands
+
+Run everything through `Taskfile.yml` (`task` alone lists all tasks):
+
+- `task check` — full check: local references, layer rules, `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`
+- `task check:local-refs` — `tools/dev/check-no-local-refs.sh`
+- `task check:layers` — `tools/dev/check-layers.sh`
+- `task fmt` — format the workspace (`cargo fmt --all`)
+- `task lint` — clippy with `-D warnings`
+- `task test` — run workspace tests
 
 ## Crates
 
 - **`crates/<layer>/sm-<noun>`**, the noun naming what the crate holds. Layers: `platform`, `song`,
-  `audio`, `screen`, `web`, `testing`; what each may depend on is the plan's table.
+  `audio`, `screen`, `web`, `testing`; what each may depend on is in
+  [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#layers) and checked by `tools/dev/check-layers.sh`.
 - **Never a grab-bag** (`sm-common`, `sm-core`, `sm-utils`, `sm-shared`, `sm-misc`). Code that fits
   no crate gets a noun of its own, or stays in its application.
 - **No product in a name or an API.** Catalogs, theme colors, magic numbers, log tags and file
@@ -37,6 +46,8 @@ does, and the plan only tracks the moves.
 - **Always work in a git worktree, never in the main checkout**: `EnterWorktree`, or
   `git worktree add -b <branch> .claude/worktrees/<branch> master`. Keep the main checkout on a
   clean `master`. After merging, remove the worktree and delete the branch.
+- **Merging**: `.github/personal-rules.yml` is `stage: early` — merge locally to `master` with
+  `git merge --no-ff <branch>` after `task check` passes, then push.
 - **Conventional Commits**, lower case: `feat(sm-ui): …`, `docs(plans): …`.
 - **US English everywhere**: text, identifiers, comments, docs. Data the applications already read
   keeps its spelling.
