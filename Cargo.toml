@@ -14,6 +14,14 @@ publish = false
 [workspace.dependencies]
 # Shared crates and pinned third-party versions arrive with the milestones that first use them.
 # Pinned versions follow the applications (toolchain, sdl3, sdl3-ttf-sys, cpal, rustysynth fork).
+anyhow = "1.0.104"
+askama = "0.16.0"
+fluent-bundle = "0.16.0"
+fluent-syntax = "0.12.0"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+unic-langid = { version = "0.9.6", features = ["macros"] }
+windows-registry = "0.6.1"
 
 [workspace.lints.rust]
 unsafe_code = "deny"
