@@ -1,0 +1,38 @@
+[package]
+name = "sm-text"
+description = "SDL3_ttf font discovery, fallback chains, outlined text composition, texture cache, and multi-size text drawing"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sdl3-ttf-sys = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+
+# SDL is static everywhere except Android (shared `build-from-source`, because SDLActivity calls
+# into libSDL3.so) and Tizen softfp (`use-pkg-config` against the prebuilt SDL3).
+[target.'cfg(not(any(target_os = "android", all(target_os = "linux", target_arch = "arm", target_abi = "eabi"))))'.dependencies]
+sdl3 = { workspace = true }
+
+[target.'cfg(all(target_os = "linux", target_arch = "arm", target_abi = "eabi"))'.dependencies]
+sdl3 = { version = "0.23.0", default-features = false, features = [
+    "ttf",
+    "static-link",
+    "use-pkg-config",
+    "unsafe_textures",
+] }
+sdl3-ttf-sys = { workspace = true, features = ["link-static"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+sdl3 = { version = "0.23.0", default-features = false, features = [
+    "ttf",
+    "build-from-source",
+    "unsafe_textures",
+] }
