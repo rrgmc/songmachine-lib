@@ -3,6 +3,12 @@
 version = 4
 
 [[package]]
+name = "adler2"
+version = "2.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
+
+[[package]]
 name = "aho-corasick"
 version = "1.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -303,6 +309,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 
 [[package]]
+name = "chardetng"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "13de944a44b5064ee5d3a5ceccc49a41bfec50f2580e66f82e87703acdb88b53"
+dependencies = [
+ "cfg-if",
+ "encoding_rs",
+ "memchr",
+]
+
+[[package]]
 name = "cmake"
 version = "0.1.58"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -375,6 +392,12 @@ dependencies = [
  "core-foundation",
  "libc",
 ]
+
+[[package]]
+name = "core_detect"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7f8f80099a98041a3d1622845c271458a2d73e688351bf3cb999266764b81d48"
 
 [[package]]
 name = "coreaudio-rs"
@@ -464,6 +487,25 @@ name = "crossbeam-channel"
 version = "0.5.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "98b0cc327b5bc766e7fda9c9260cc0fa81b43a8e240440422dff70788e3f9ef1"
+dependencies = [
+ "crossbeam-utils",
+]
+
+[[package]]
+name = "crossbeam-deque"
+version = "0.8.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "622f3fc73690be383c7214310406f28a90e6edeadc3cea882f9d71e495b9711a"
+dependencies = [
+ "crossbeam-epoch",
+ "crossbeam-utils",
+]
+
+[[package]]
+name = "crossbeam-epoch"
+version = "0.9.21"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dc74980687109a3b14c72fd458107bf0baa1da1a1a805e178d15501ba9b86d9d"
 dependencies = [
  "crossbeam-utils",
 ]
@@ -595,6 +637,26 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
 
 [[package]]
+name = "either"
+version = "1.19.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
+
+[[package]]
+name = "encoding_rs"
+version = "0.8.44"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "89253175e704ab869b04f9db224d38630e0211a53841a79181deae0889e169f5"
+dependencies = [
+ "cfg-if",
+ "core_detect",
+ "multiversion_no_op",
+ "rustversion",
+ "scopeguard",
+ "simdutf8",
+]
+
+[[package]]
 name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -632,6 +694,8 @@ version = "1.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "626d4928326b646e70f65ed36fc7cf9f206bdb68a0019ee7c6b4709da4e084c4"
 dependencies = [
+ "crc32fast",
+ "miniz_oxide",
  "zlib-rs",
 ]
 
@@ -1500,10 +1564,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "midly"
+version = "0.5.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "207d755f4cb882d20c4da58d707ca9130a0c9bc5061f657a4f299b8e36362b7a"
+dependencies = [
+ "rayon",
+]
+
+[[package]]
 name = "mime"
 version = "0.3.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d5848f5a9e8117cf94f2f90faac24a87ff81600ff8628c1e3deaab572e76bfa1"
+
+[[package]]
+name = "miniz_oxide"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c"
+dependencies = [
+ "adler2",
+ "simd-adler32",
+]
 
 [[package]]
 name = "mio"
@@ -1515,6 +1598,12 @@ dependencies = [
  "wasi",
  "windows-sys 0.61.2",
 ]
+
+[[package]]
+name = "multiversion_no_op"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
 
 [[package]]
 name = "ndk"
@@ -2024,6 +2113,26 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "20675572f6f24e9e76ef639bc5552774ed45f1c30e2951e1e99c59888861c539"
 
 [[package]]
+name = "rayon"
+version = "1.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fb39b166781f92d482534ef4b4b1b2568f42613b53e5b6c160e24cfbfa30926d"
+dependencies = [
+ "either",
+ "rayon-core",
+]
+
+[[package]]
+name = "rayon-core"
+version = "1.13.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "22e18b0f0062d30d4230b2e85ff77fdfe4326feb054b9783a3460d8435c8ab91"
+dependencies = [
+ "crossbeam-deque",
+ "crossbeam-utils",
+]
+
+[[package]]
 name = "redox_syscall"
 version = "0.5.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2432,7 +2541,7 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
 name = "sm-android"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "jni 0.22.4",
  "ndk-context",
@@ -2441,7 +2550,7 @@ dependencies = [
 
 [[package]]
 name = "sm-androidlog"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "tracing",
  "tracing-subscriber",
@@ -2449,7 +2558,7 @@ dependencies = [
 
 [[package]]
 name = "sm-audio-out"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "cpal",
  "thiserror 2.0.21",
@@ -2459,7 +2568,7 @@ dependencies = [
 
 [[package]]
 name = "sm-bank"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "rustls",
  "sha1",
@@ -2471,8 +2580,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sm-fixes"
+version = "0.6.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "sm-folders"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "directories",
  "form_urlencoded",
@@ -2480,14 +2597,14 @@ dependencies = [
 
 [[package]]
 name = "sm-ios"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "tracing",
 ]
 
 [[package]]
 name = "sm-locale"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "askama",
  "fluent-bundle",
@@ -2496,19 +2613,45 @@ dependencies = [
 ]
 
 [[package]]
+name = "sm-lyrics"
+version = "0.6.0"
+dependencies = [
+ "chardetng",
+ "encoding_rs",
+ "midly",
+ "serde",
+]
+
+[[package]]
+name = "sm-melody"
+version = "0.6.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "sm-midi-io"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "midir",
 ]
 
 [[package]]
 name = "sm-osopen"
-version = "0.5.0"
+version = "0.6.0"
+
+[[package]]
+name = "sm-pkg"
+version = "0.6.0"
+dependencies = [
+ "crc32fast",
+ "flate2",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "sm-qr"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "qrcode",
  "sdl3",
@@ -2517,7 +2660,7 @@ dependencies = [
 
 [[package]]
 name = "sm-register"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "tracing",
@@ -2526,7 +2669,7 @@ dependencies = [
 
 [[package]]
 name = "sm-text"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "sdl3",
  "sdl3-ttf-sys",
@@ -2536,7 +2679,7 @@ dependencies = [
 
 [[package]]
 name = "sm-ui"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "sdl3",
  "sdl3-ttf-sys",
@@ -2545,7 +2688,7 @@ dependencies = [
 
 [[package]]
 name = "sm-web-guard"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "axum",
  "tokio",
@@ -2555,11 +2698,11 @@ dependencies = [
 
 [[package]]
 name = "sm-web-static"
-version = "0.5.0"
+version = "0.6.0"
 
 [[package]]
 name = "sm-webshell"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "tao",
  "tracing",
