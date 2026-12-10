@@ -136,10 +136,12 @@ microsecond `LyricTimeline` building, and shared `lyrics` + `sync` suitability s
 
 ## Finishing milestone 6
 
-1. Land all four crates in `songmachine-lib`, pass `task check`, and tag `v0.6.0`.
-2. Switch PianoMachine (`pm-pkg`, `pm-song`, `pm-suitability`) to `v0.6.0`, delete the copied
-   modules, and remove the corresponding rows from `docs/architecture/from-karaokemachine.md`.
-3. Switch KaraokeMachine (`km-kmpkg`, `km-fixes`, `km-song`, `km-suitability`, `km-display`,
-   `km-api`, `karaokemachine`) to `v0.6.0`, keeping `.kmpkg` / `km-api` serde compatibility for
-   existing serialized timelines, and delete the copied modules.
-4. Mark milestone 6 complete and remove `docs/plans/song.md` and `docs/plans/crate-layout.md`.
+1. [x] Land all four crates in `songmachine-lib`, pass `task check`, and tag `v0.6.0` (`48e6b4d`).
+2. [x] Switch PianoMachine (`pm-pkg`, `pm-song`, `pm-suitability`) to `v0.6.0`, delete the copied
+   modules, and remove the corresponding rows from `docs/architecture/from-karaokemachine.md` (PR #123).
+3. [x] Switch KaraokeMachine (`km-kmpkg`, `km-fixes`, `km-song`'s `encoding`/`redact`/`spacing`/`fold`,
+   and `km-suitability`'s `melody`) to `v0.6.0` and delete the duplicated modules (PR #288).
+4. [ ] Optional follow-up: migrate KaraokeMachine's tick-based `LyricTimeline` (`km-song`,
+   `km-display`, `karaokemachine/src/sync.rs`, and `.kmpkg`/`km-api` serde compatibility shim) onto
+   `sm_lyrics::LyricTimeline` in microseconds, then delete `docs/plans/song.md` and
+   `docs/plans/crate-layout.md`.
