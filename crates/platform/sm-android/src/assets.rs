@@ -253,7 +253,7 @@ mod tests {
         assert!(Entry::parse("10\t/data/data/other/files/x").is_none());
         assert!(Entry::parse("10\t\\windows\\x").is_none());
         if cfg!(windows) {
-            assert!(!is_safe_asset_path("C:\\x"));
+            assert!(!is_safe_asset_path("D:\\x"));
         }
         assert!(is_safe_asset_path("fonts/DejaVuSans-LICENSE.txt"));
     }

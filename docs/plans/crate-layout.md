@@ -147,11 +147,18 @@ KaraokeMachine (PR #285, deleting `km-banks` and `km-audio`'s `apartment.rs`), a
 
 ### 4. Mobile glue
 
+Done (`v0.4.0`): both crates landed in `crates/platform/` without pulling `sdl3` into the
+`platform` layer, and both applications switched — PianoMachine (PR #121, deleting
+`pm-machine-core/src/audiofocus*`, dropping direct `jni`/`ndk-context` dependencies, and updating
+`from-karaokemachine.md`) and KaraokeMachine (PR #286, switching `androidctx`, `androidassets`,
+`audiofocus`, `ioscfg`, `settings/paths.rs`, and `km-machine-ios`, and dropping direct
+`jni`/`ndk-context` dependencies).
+
 | Crate | From | Then switches | Notes |
 |---|---|---|---|
-| `sm-android` | `pm-machine-core`'s `androidctx.rs`, `androidassets.rs`, `audiofocus.rs`, `folders::device_dirs`'s Android branch (all from KaraokeMachine) | PianoMachine, KaraokeMachine | The `JavaVM` kept from `JNI_OnLoad`, SDL's activity, the APK asset `MANIFEST`, audio focus, storage folders. The Kotlin side stays in each port. |
-| `sm-ios` | `pm-machine-core/src/ioscfg.rs`, the `staticlib` shim's `guard` and `read` | PianoMachine, KaraokeMachine | The C surface's helpers, the folders. Each application keeps its own exports and header. |
-| (in `sm-android` and `sm-ios`) | `phone.rs` `install_panic_logger` | PianoMachine, KaraokeMachine | |
+| [x] `sm-android` | `pm-machine-core`'s `androidctx.rs`, `androidassets.rs`, `audiofocus.rs`, `folders::device_dirs`'s Android branch (all from KaraokeMachine) | PianoMachine, KaraokeMachine | The `JavaVM` kept from `JNI_OnLoad`, SDL's activity, the APK asset `MANIFEST`, audio focus, storage folders. The Kotlin side stays in each port. |
+| [x] `sm-ios` | `pm-machine-core/src/ioscfg.rs`, the `staticlib` shim's `guard` and `read` | PianoMachine, KaraokeMachine | The C surface's helpers, the folders. Each application keeps its own exports and header. |
+| [x] (in `sm-android` and `sm-ios`) | `phone.rs` `install_panic_logger` | PianoMachine, KaraokeMachine | |
 
 ### 5. Web tools
 
