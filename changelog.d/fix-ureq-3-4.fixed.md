@@ -1,1 +1,0 @@
-- Removed `ureq`'s `timeout_per_read` call in `sm-bank` so the crate builds cleanly against `ureq` 3.4.0 as well as 3.5+.
