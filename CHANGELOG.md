@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-10
+
+### Added
+
+- `sm-text`'s `TextCache::prepare` and `TextCache::prepare_wiped_line` build a string's texture ahead of need, a stage per call until a deadline, with the outline composited a band of scanlines at a time. Drawing a string whose build is in progress finishes it, and the texture is byte for byte the one drawing would have built.
+
 ## [0.6.2] - 2026-12-10
 
 ### Added
