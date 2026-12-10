@@ -8,3 +8,4 @@ A folder holding only this file means nothing is being built to a plan.
 | Plan | What |
 |---|---|
 | [`crate-layout.md`](crate-layout.md) | Moving the shared crates in from KaraokeMachine, PianoMachine and TickTapDrum, milestone by milestone |
+| [`song.md`](song.md) | Design plan for milestone 6 (`song` layer: `sm-pkg`, `sm-fixes`, `sm-melody`, `sm-lyrics`) |
