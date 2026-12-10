@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-09
+
+### Added
+
+- Add the `screen` layer crates: `sm-qr` (QR matrix encoding and SDL3 drawing), `sm-text` (font discovery, CJK/Thai fallbacks, outlined composition, `TextCache`, and multi-size `Text`), and `sm-ui` (SDL3 widgets, glyphs, shapes, color math, `Theme` value, TV `Scale`, and D-pad focus).
+
 ## [0.1.0] - 2026-12-09
 
 ### Added
