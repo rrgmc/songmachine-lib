@@ -6,6 +6,7 @@ use encoding_rs::{
 };
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 
 /// How the encoding for a file was arrived at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -101,7 +102,8 @@ const BETWEEN_LETTERS: usize = 2;
 const FAMILY_ERRORS: usize = 20;
 const FAMILY_MARGIN: usize = 4;
 const FAMILY_MARGIN_SHARE: usize = 10;
-const EUC_KR_TOLERANCE: usize = 50;
+/// One broken byte in this many decoded characters still reads as EUC-KR or Shift-JIS.
+const MULTI_BYTE_TOLERANCE: usize = 50;
 const MIN_SCRIPT_LETTERS: usize = 8;
 
 #[derive(Debug, Clone, Copy)]
@@ -176,20 +178,24 @@ fn reads_as_another_script(guess: &'static Encoding, bytes: &[u8]) -> bool {
         return reads_as_vietnamese(bytes);
     }
     let multi_byte = !guess.is_single_byte();
-    let text = if multi_byte {
-        match guess.decode_without_bom_handling_and_without_replacement(bytes) {
-            Some(text) => text,
-            None => return false,
-        }
+    let japanese = guess == SHIFT_JIS;
+    let decoded = if japanese {
+        mostly_shift_jis(bytes)
+    } else if multi_byte {
+        guess.decode_without_bom_handling_and_without_replacement(bytes)
     } else {
-        guess.decode(bytes).0
+        Some(guess.decode(bytes).0)
+    };
+    let Some(text) = decoded else {
+        return false;
     };
     let (mut letters, mut latin, mut other, mut cjk_marks) = (0_usize, 0_usize, 0_usize, 0_usize);
     let mut before: Option<char> = None;
     for ch in text.chars().filter(|c| !c.is_ascii()) {
         let repeated = !multi_byte && before == Some(ch);
         before = Some(ch);
-        if repeated {
+        let neutral = japanese && (ch == char::REPLACEMENT_CHARACTER || shift_jis_symbol(ch));
+        if repeated || neutral {
             continue;
         }
         if ch.is_alphabetic() {
@@ -253,7 +259,30 @@ fn mostly_strict_euc_kr(bytes: &[u8]) -> bool {
             }
         }
     }
-    pairs > 0 && broken * EUC_KR_TOLERANCE <= pairs
+    pairs > 0 && broken * MULTI_BYTE_TOLERANCE <= pairs
+}
+
+/// The Shift-JIS reading of `bytes`, unless more of it is broken than a stray byte in a hand-typed
+/// title explains.
+fn mostly_shift_jis(bytes: &[u8]) -> Option<Cow<'_, str>> {
+    let (text, _) = SHIFT_JIS.decode_without_bom_handling(bytes);
+    let (mut decoded, mut broken) = (0_usize, 0_usize);
+    for ch in text.chars().filter(|c| !c.is_ascii()) {
+        if ch == char::REPLACEMENT_CHARACTER {
+            broken += 1;
+        } else {
+            decoded += 1;
+        }
+    }
+    (decoded > 0 && broken * MULTI_BYTE_TOLERANCE <= decoded).then_some(text)
+}
+
+/// A symbol Shift-JIS writes behind lead byte 0x81 (punctuation, arrows, stars, signs), which
+/// Japanese titles use freely and Latin text never produces: windows-1252 leaves 0x81 out.
+fn shift_jis_symbol(ch: char) -> bool {
+    let mut buf = [0; 4];
+    let (bytes, _, unmappable) = SHIFT_JIS.encode(ch.encode_utf8(&mut buf));
+    !unmappable && bytes.first() == Some(&0x81)
 }
 
 fn korean_or_japanese(bytes: &[u8]) -> Option<&'static Encoding> {
@@ -266,18 +295,19 @@ fn korean_or_japanese(bytes: &[u8]) -> Option<&'static Encoding> {
             }
             encoding.decode_without_bom_handling(bytes).0
         } else {
-            let Some(text) = encoding.decode_without_bom_handling_and_without_replacement(bytes)
-            else {
+            let Some(text) = mostly_shift_jis(bytes) else {
                 continue;
             };
             text
         };
+        let japanese = encoding == SHIFT_JIS;
         let (mut letters, mut in_script, mut other) = (0_usize, 0_usize, 0_usize);
         let mut before: Option<char> = None;
         for ch in text.chars().filter(|c| !c.is_ascii()) {
             let repeated = before == Some(ch);
             before = Some(ch);
-            if repeated {
+            let neutral = japanese && (ch == char::REPLACEMENT_CHARACTER || shift_jis_symbol(ch));
+            if repeated || neutral {
                 continue;
             }
             if ch.is_alphabetic() {
@@ -465,5 +495,46 @@ mod tests {
         assert_eq!(declared.source(), EncodingSource::Declared);
         assert!(is_known_label("windows-1252"));
         assert!(!is_known_label("cp-1252"));
+    }
+
+    fn shift_jis(lines: &[&str]) -> Vec<Vec<u8>> {
+        lines
+            .iter()
+            .map(|line| SHIFT_JIS.encode(line).0.into_owned())
+            .collect()
+    }
+
+    #[test]
+    fn shift_jis_with_more_arrows_than_kana_stays_shift_jis() {
+        let lines = [
+            "夢の続き",
+            "↓VIB ↓VIB ↓VIB",
+            "↑VIB ↑VIB ↑VIB",
+            "→ベース ←ドラム",
+            "↓VIB ↑VIB ↓VIB ↑VIB",
+            "★☆★☆",
+        ];
+        let samples = shift_jis(&lines);
+        let refs: Vec<&[u8]> = samples.iter().map(Vec::as_slice).collect();
+        let dec = TextDecoder::resolve(&refs, None);
+        assert_eq!(dec.name(), "Shift_JIS");
+        assert_eq!(dec.decode(refs[0]), lines[0]);
+    }
+
+    #[test]
+    fn shift_jis_with_one_invalid_byte_stays_shift_jis() {
+        let lines = [
+            "さくら さくら やよいの そらは",
+            "みわたす かぎり かすみか くもか",
+            "においぞ いずる いざや いざや",
+            "みにゆかん",
+            "さくら さくら はなざかり",
+        ];
+        let mut samples = shift_jis(&lines);
+        samples[1].insert(4, 0xA0);
+        let refs: Vec<&[u8]> = samples.iter().map(Vec::as_slice).collect();
+        let dec = TextDecoder::resolve(&refs, None);
+        assert_eq!(dec.name(), "Shift_JIS");
+        assert_eq!(dec.decode(refs[0]), lines[0]);
     }
 }
