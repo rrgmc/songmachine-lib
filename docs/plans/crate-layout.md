@@ -162,12 +162,19 @@ Done (`v0.4.0`): both crates landed in `crates/platform/` without pulling `sdl3`
 
 ### 5. Web tools
 
+Done (`v0.5.0`): all four crates landed in `crates/web/`, and both applications switched —
+PianoMachine (PR #122, switching `pm-api` and `pm-package-builder`, deleting its copied static
+assets and `desktop/{windows,macos}.rs`, splitting product-specific parts CSS/JS into `parts.css`
+and `parts.js`, and updating `from-karaokemachine.md`) and KaraokeMachine (PR #287, switching
+`km-remote`, `km-admin`, `km-package-builder`, `km-package-simple`, and `km-song-sync`, and
+deleting `km-folders`, `km-webshell`, and `km-package-builder/static/`).
+
 | Crate | From | Then switches | Notes |
 |---|---|---|---|
-| `sm-web-guard` | `pm-api`'s and the package builders' loopback, `Host` and `Origin` guards | PianoMachine, KaraokeMachine | Only the guards. The routes and the `Controller` stay in each product. |
-| `sm-web-static` | The package builders' `style.css`, `ui.js`, `htmx.min.js` and its license | both package builders | Served from `include_bytes!`. PianoMachine's one extra branch in `ui.js` becomes an option or moves into KaraokeMachine's copy first. |
-| `sm-folders` | `km-folders` | KaraokeMachine, then PianoMachine's builder | One page of folders for a folder picker in a web page. |
-| `sm-webshell` | `km-webshell`, PianoMachine's `desktop.rs` and `build.rs` | both package builders | The tao/wry window, both icon slots, the Windows version resource. Agree on tray and menu bar first; KaraokeMachine has them, PianoMachine does not. |
+| [x] `sm-web-guard` | `pm-api`'s and the package builders' loopback, `Host` and `Origin` guards | PianoMachine, KaraokeMachine | Only the guards. The routes and the `Controller` stay in each product. |
+| [x] `sm-web-static` | The package builders' `style.css`, `ui.js`, `htmx.min.js` and its license | both package builders | Served from `include_bytes!`. PianoMachine's `rows-changed` branch and a `window.smUi` toast hook live in `sm-web-static`; PianoMachine's parts-editor CSS/JS stay in `pm-package-builder`. |
+| [x] `sm-folders` | `km-folders` | KaraokeMachine, then PianoMachine's builder | One page of folders for a folder picker in a web page. |
+| [x] `sm-webshell` | `km-webshell`, PianoMachine's `desktop.rs` | both package builders, `km-remote`, `km-admin`, `km-package-simple`, `km-song-sync` | Opening window geometry and both Windows icon slots (`with_icons` / `with_icons_or`). Each application keeps its own event loop, tray, menu bar, and 20-line `build.rs` `winresource` call. |
 
 ### 6. Song: last, and needing a design of its own
 
