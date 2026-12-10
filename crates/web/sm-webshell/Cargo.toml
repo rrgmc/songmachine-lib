@@ -1,0 +1,20 @@
+[package]
+name = "sm-webshell"
+description = "Shared tao/wry desktop shell helpers: opening window geometry and Windows icon slots."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# Per target rather than behind a feature so `cargo check --workspace` on Linux does not pull in
+# `tao`'s gtk3 backend. Named platforms rather than `not(linux)` so BSDs are not pulled in either.
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+tao = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+tracing = { workspace = true }
