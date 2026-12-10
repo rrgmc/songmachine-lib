@@ -1,0 +1,21 @@
+[package]
+name = "sm-lyrics"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["serde"]
+serde = ["dep:serde"]
+
+[dependencies]
+chardetng.workspace = true
+encoding_rs.workspace = true
+midly.workspace = true
+serde = { workspace = true, optional = true }

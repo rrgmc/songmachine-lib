@@ -17,14 +17,17 @@ publish = false
 anyhow = "1.0.104"
 askama = "0.16.0"
 axum = "0.8.9"
+chardetng = "1.0.0"
 cpal = "0.18.2"
 crc32fast = "1.5.1"
 directories = "6.0.0"
+encoding_rs = "0.8.35"
 flate2 = "1.1.9"
 fluent-bundle = "0.16.0"
 fluent-syntax = "0.12.0"
 form_urlencoded = "1.2.2"
 midir = "0.11.1"
+midly = "0.5.3"
 qrcode = { version = "0.14.1", default-features = false }
 # Static everywhere except Android (shared `build-from-source`) and Tizen softfp (`use-pkg-config`).
 # Every `screen` crate declares that split in its own Cargo.toml.
