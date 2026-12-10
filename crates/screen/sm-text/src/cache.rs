@@ -399,9 +399,17 @@ enum Stage {
     Fill,
     /// The fill is rendered; an outlined ink renders its ring next.
     Ring(Surface<'static>),
-    /// Both are rendered; their pixels are read out next.
+    /// Both are rendered; the fill's pixels are read out next.
     Read {
         fill: Surface<'static>,
+        ring: Surface<'static>,
+    },
+    /// The fill's pixels are out; the ring's are read next. Two stages rather than one, because
+    /// each read-back converts and copies a whole glyph run, and the pair is the longest of the
+    /// indivisible stages on a wide line.
+    ReadRing {
+        fill: Surface<'static>,
+        fill_pixels: Bitmap,
         ring: Surface<'static>,
     },
     /// The ring is being composed, a band of scanlines at a time.
@@ -490,8 +498,20 @@ impl Build {
                 Ok(ring) => Stage::Read { fill, ring },
                 Err(_) => Stage::Upload(Payload::Plain(fill)),
             },
-            Stage::Read { fill, ring } => match (bitmap_of(&fill), bitmap_of(&ring)) {
-                (Some(fill_pixels), Some(ring_pixels))
+            Stage::Read { fill, ring } => match bitmap_of(&fill) {
+                Some(fill_pixels) => Stage::ReadRing {
+                    fill,
+                    fill_pixels,
+                    ring,
+                },
+                None => Stage::Upload(Payload::Plain(fill)),
+            },
+            Stage::ReadRing {
+                fill,
+                fill_pixels,
+                ring,
+            } => match bitmap_of(&ring) {
+                Some(ring_pixels)
                     if fill_pixels.width == ring_pixels.width
                         && fill_pixels.height == ring_pixels.height =>
                 {
@@ -830,9 +850,9 @@ impl<C> TextCache<C> {
     /// **This is how a string known ahead of time is kept off the frame that shows it.** An outlined
     /// string of a whole screen's width costs one long composite, which on a slow device is several
     /// frames' worth; here the same work is cut into stages — the fill render, the ring render, the
-    /// read-back, the composite a band of scanlines at a time, and the upload — and each call does
-    /// only as many as fit. The result is the texture drawing would have built: one code path builds
-    /// both.
+    /// two read-backs, the composite a band of scanlines at a time, and the upload — and each call
+    /// does only as many as fit. The result is the texture drawing would have built: one code path
+    /// builds both.
     ///
     /// **One string is built at a time.** Asking for a different one abandons the build in
     /// progress, so a caller with several to prepare asks for them in order and stops at the first
@@ -1253,8 +1273,8 @@ mod tests {
             assert_eq!(whole, reference);
             assert_eq!(banded, reference);
             if ink.outline_px > 0 {
-                // Fill, ring and read-back, then a step per scanline.
-                assert_eq!(stages, 3 + reference.height);
+                // Fill, ring and the two read-backs, then a step per scanline.
+                assert_eq!(stages, 4 + reference.height);
             }
         }
     }
