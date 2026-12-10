@@ -1,0 +1,21 @@
+[package]
+name = "sm-bank"
+description = "Known General MIDI SoundFont catalog, digest verification, and verified archive download and install"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rustls = { workspace = true }
+sha1 = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+ureq = { workspace = true }
+zip = { workspace = true }

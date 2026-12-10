@@ -99,6 +99,16 @@ Machine-local facts go in `CLAUDE.local.md` or `local/`, both gitignored. Invent
 `D:\tunes\...` or `<your projects folder>` are used in documentation instead.
 `tools/dev/check-no-local-refs.sh` checks the mechanical shapes in `task check`.
 
+## Where shared SoundFont archives are hosted
+
+**Shared SoundFont archives that cannot be fetched from a stable upstream URL are hosted as
+releases on `songmachine-lib`** (2026-12-09). Colombo GM GS2 Vanilla 17.11
+(`ColomboGMGS2_VANILLA.zip`, SHA-256
+`5ed5ba3516bcc139d4c9e3854338c892510e8d6f34a40fb2a9b423692eff411a`) is served from this
+repository's `bank-colombogmgs2-17.11` release rather than duplicated across each product's
+releases, so `sm-bank` names no product and all three applications fetch the same verified bytes. A
+new version from the publisher gets a new release tag, never a replaced asset.
+
 ## How work reaches master
 
 **Work happens in git worktrees and merges directly to `master` (`stage: early`)** (2026-12-09),
