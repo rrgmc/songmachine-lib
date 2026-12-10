@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-10
+
+### Added
+
+- Extend `sm-lyrics` timeline helpers with `LyricTimeline::page_count`, `plain_text`, `line_containing`, `preview_of`, `preview_of_plain_text`, gap-based runaway line splitting (`BuildOptions::split_runaway_by_gap`), and `BuildOptions::break_unmarked_at_word_only`.
+
 ## [0.6.0] - 2026-12-10
 
 ### Added
