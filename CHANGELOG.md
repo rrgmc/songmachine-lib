@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-10
+
+### Added
+
+- Add the `web` layer crates: `sm-web-guard` (loopback `Host` and same-origin/CSRF guards for axum), `sm-web-static` (embedded `style.css`, `ui.js`, and vendored htmx 2.0.4), `sm-folders` (paginated folder/file picker listing and OS shortcuts), and `sm-webshell` (shared `tao` opening geometry and Windows two-slot icon helpers).
+
 ## [0.4.0] - 2026-12-10
 
 ### Added
