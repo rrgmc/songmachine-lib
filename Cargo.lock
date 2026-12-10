@@ -1354,6 +1354,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
+name = "sm-android"
+version = "0.3.1"
+dependencies = [
+ "jni",
+ "ndk-context",
+ "tracing",
+]
+
+[[package]]
 name = "sm-androidlog"
 version = "0.3.1"
 dependencies = [
@@ -1382,6 +1391,13 @@ dependencies = [
  "tracing",
  "ureq",
  "zip",
+]
+
+[[package]]
+name = "sm-ios"
+version = "0.3.1"
+dependencies = [
+ "tracing",
 ]
 
 [[package]]
