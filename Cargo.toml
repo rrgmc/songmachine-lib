@@ -16,9 +16,12 @@ publish = false
 # Pinned versions follow the applications (toolchain, sdl3, sdl3-ttf-sys, cpal, rustysynth fork).
 anyhow = "1.0.104"
 askama = "0.16.0"
+axum = "0.8.9"
 cpal = "0.18.2"
+directories = "6.0.0"
 fluent-bundle = "0.16.0"
 fluent-syntax = "0.12.0"
+form_urlencoded = "1.2.2"
 midir = "0.11.1"
 qrcode = { version = "0.14.1", default-features = false }
 # Static everywhere except Android (shared `build-from-source`) and Tizen softfp (`use-pkg-config`).
@@ -29,7 +32,10 @@ sdl3-ttf-sys = { version = "0.7.2", features = ["no-sdlttf-harfbuzz", "no-sdlttf
 sha1 = "0.11.0"
 sha2 = "0.11.0"
 sm-text = { path = "crates/screen/sm-text" }
+tao = "0.37.0"
 thiserror = "2.0.20"
+tokio = { version = "1.53.1", features = ["rt-multi-thread", "macros", "net", "signal", "sync"] }
+tower = "0.5.3"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 unic-langid = { version = "0.9.6", features = ["macros"] }

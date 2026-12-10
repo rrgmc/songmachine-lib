@@ -1,0 +1,1 @@
+Add the Milestone 5 `web` layer crates: `sm-web-guard` (loopback `Host` and same-origin/CSRF guards for axum), `sm-web-static` (embedded `style.css`, `ui.js`, and vendored htmx 2.0.4), `sm-folders` (paginated folder/file picker listing and OS shortcuts), and `sm-webshell` (shared `tao` opening geometry and Windows two-slot icon helpers).

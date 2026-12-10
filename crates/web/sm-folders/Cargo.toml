@@ -1,0 +1,16 @@
+[package]
+name = "sm-folders"
+description = "One page of the folders under a folder, for a folder picker drawn inside a web page."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+directories = { workspace = true }
+form_urlencoded = { workspace = true }
