@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-09
+
+### Added
+
+- Add the `audio` layer crates: `sm-audio-out` (`cpal` output stream helpers, Windows COM MTA guard, default-device watching, and audio-thread constants), `sm-bank` (known General MIDI SoundFont catalog, digest verification, and HTTPS archive download/install), and `sm-midi-io` (MIDI port listing/matching/opening, reconnection state machine, and Active Sensing liveness watch).
+
 ## [0.2.0] - 2026-12-09
 
 ### Added
