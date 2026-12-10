@@ -28,6 +28,7 @@ pub use suitability::{
     LyricsWarningCode, SuitabilityThresholds,
 };
 pub use timeline::{
-    BuildOptions, LineBreak, LyricGranularity, LyricLine, LyricTimeline, RawSyllable, Syllable,
-    build_timeline,
+    BuildOptions, COMFORTABLE_LINE_CHARS, LineBreak, LyricGranularity, LyricLine, LyricTimeline,
+    MAX_BANNER_LINES, PREVIEW_MAX_CHARS, RUNAWAY_LINE_CHARS, RawSyllable, Syllable, build_timeline,
+    preview_of, preview_of_plain_text,
 };

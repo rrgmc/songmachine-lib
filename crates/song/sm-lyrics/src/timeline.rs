@@ -14,6 +14,15 @@ pub const MAX_BANNER_LINES: usize = 8;
 /// Maximum characters per line returned by [`LyricTimeline::preview`].
 pub const PREVIEW_MAX_CHARS: usize = 120;
 
+/// Soft character limit per line when inferring line breaks in an unmarked stream.
+pub const COMFORTABLE_LINE_CHARS: usize = 40;
+
+/// Character width past which a marked line is treated as a runaway unmarked stretch.
+pub const RUNAWAY_LINE_CHARS: usize = 100;
+
+/// Multiple of a runaway line's median inter-syllable gap that counts as a phrase pause.
+const PHRASE_GAP_MULTIPLE: u64 = 3;
+
 /// One timed sung fragment (syllable, word, or whole line) in microseconds.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
@@ -125,6 +134,24 @@ impl LyricTimeline {
         self.lines.iter().map(|line| line.syllables.len()).sum()
     }
 
+    /// Number of pages (how many screen clears occur, plus one when non-empty).
+    #[must_use]
+    pub fn page_count(&self) -> usize {
+        self.lines
+            .last()
+            .map_or(0, |line| usize::from(line.page) + 1)
+    }
+
+    /// All lyric text, one line per line, for search indexing and debugging.
+    #[must_use]
+    pub fn plain_text(&self) -> String {
+        self.lines
+            .iter()
+            .map(LyricLine::text)
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
     /// Timing granularity of the timeline.
     #[must_use]
     pub fn granularity(&self) -> LyricGranularity {
@@ -174,6 +201,15 @@ impl LyricTimeline {
         (idx < self.lines.len()).then_some(idx)
     }
 
+    /// Index of the line actively being sung at `now_us` (`start_us <= now_us < end_us`), or
+    /// `None` between lines.
+    #[must_use]
+    pub fn line_containing(&self, now_us: u64) -> Option<usize> {
+        self.lines
+            .iter()
+            .position(|line| now_us >= line.start_us && now_us < line.end_us)
+    }
+
     /// Index of the first line starting at or after `now_us` (`start_us >= now_us`).
     #[must_use]
     pub fn next_line_from(&self, now_us: u64) -> Option<usize> {
@@ -185,30 +221,63 @@ impl LyricTimeline {
     /// redacted lines and truncating each line to [`PREVIEW_MAX_CHARS`] characters.
     #[must_use]
     pub fn preview(&self, limit: usize) -> Vec<String> {
-        if limit == 0 {
-            return Vec::new();
-        }
-        let skip = self
-            .lines
-            .iter()
-            .take(MAX_BANNER_LINES)
-            .take_while(|line| line.contact_redacted || notices::looks_like_a_banner(&line.text()))
-            .count();
-        self.lines[skip..]
-            .iter()
-            .map(|line| {
-                let text = line.text();
-                let trimmed = text.trim();
-                let mut out: String = trimmed.chars().take(PREVIEW_MAX_CHARS).collect();
-                if trimmed.chars().count() > PREVIEW_MAX_CHARS {
-                    out.push('…');
-                }
-                out
-            })
-            .filter(|line| !line.is_empty())
-            .take(limit)
-            .collect()
+        preview_of(
+            self.lines
+                .iter()
+                .map(|line| (line.text(), line.contact_redacted)),
+            limit,
+        )
     }
+}
+
+/// [`LyricTimeline::preview`] over `(text, contact_redacted)` pairs, skipping blank lines without
+/// spending the banner skip budget.
+#[must_use]
+pub fn preview_of<T: AsRef<str>>(
+    lines: impl IntoIterator<Item = (T, bool)>,
+    limit: usize,
+) -> Vec<String> {
+    let mut out = Vec::with_capacity(limit);
+    let mut skipped = 0_usize;
+    for (text, contact_redacted) in lines {
+        if out.len() == limit {
+            break;
+        }
+        let trimmed = text.as_ref().trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if out.is_empty()
+            && skipped < MAX_BANNER_LINES
+            && (contact_redacted || notices::looks_like_a_banner(trimmed))
+        {
+            skipped += 1;
+            continue;
+        }
+        out.push(truncate_preview(trimmed, PREVIEW_MAX_CHARS));
+    }
+    out
+}
+
+/// [`LyricTimeline::preview`] over stored plain text produced by [`LyricTimeline::plain_text`].
+///
+/// Lines containing [`redact::MASK`] are treated as contact-redacted.
+#[must_use]
+pub fn preview_of_plain_text(text: &str, limit: usize) -> Vec<String> {
+    preview_of(
+        text.split('\n')
+            .map(|line| (line, line.contains(redact::MASK))),
+        limit,
+    )
+}
+
+fn truncate_preview(value: &str, max: usize) -> String {
+    if value.chars().count() <= max {
+        return value.to_owned();
+    }
+    let mut out: String = value.chars().take(max).collect();
+    out.push('…');
+    out
 }
 
 /// Options controlling how [`build_timeline`] groups, times, and cleans lines.
@@ -231,19 +300,27 @@ pub struct BuildOptions {
     pub drop_contact_only_lines: bool,
     /// Whether to trim leading/trailing whitespace on line boundaries and drop emptied syllables.
     pub trim_line_whitespace: bool,
+    /// When `true`, marked lines exceeding `runaway_line_chars` are split after grouping at the
+    /// widest phrase pauses (3× median inter-syllable gap) instead of greedily at `runaway_line_chars`.
+    pub split_runaway_by_gap: bool,
+    /// When `true`, unmarked lines only wrap on `max_line_chars` at a word boundary; when `false`,
+    /// unmarked lines wrap as soon as `max_line_chars` is exceeded.
+    pub break_unmarked_at_word_only: bool,
 }
 
 impl Default for BuildOptions {
     fn default() -> Self {
         Self {
             max_gap_us: 1_200_000,
-            max_line_chars: 40,
+            max_line_chars: COMFORTABLE_LINE_CHARS,
             runaway_line_chars: 64,
             max_hold_us: Some(1_000_000),
             default_hold_us: 1_000_000,
             trim_banners: true,
             drop_contact_only_lines: true,
             trim_line_whitespace: true,
+            split_runaway_by_gap: false,
+            break_unmarked_at_word_only: true,
         }
     }
 }
@@ -251,6 +328,108 @@ impl Default for BuildOptions {
 fn starts_word(before: Option<&RawSyllable>, raw: &RawSyllable) -> bool {
     raw.text.starts_with(char::is_whitespace)
         || before.is_none_or(|b| b.text.ends_with(char::is_whitespace))
+}
+
+fn ends_word(text: &str) -> bool {
+    text.chars().next_back().is_some_and(|c| {
+        c.is_whitespace() || c == SYLLABLE_DIVIDER || matches!(c, '.' | ',' | '!' | '?' | ';' | ':')
+    })
+}
+
+fn split_points(
+    widths: &[usize],
+    gaps_us: &[u64],
+    breakable: &[bool],
+    budget: usize,
+    min_gap_us: u64,
+) -> Vec<usize> {
+    let mut cuts = Vec::new();
+    let mut pending = vec![(0_usize, widths.len())];
+    while let Some((lo, hi)) = pending.pop() {
+        let width: usize = widths[lo..hi].iter().sum();
+        if width <= budget {
+            continue;
+        }
+        let mut before = 0_usize;
+        let mut best: Option<(usize, u64, usize)> = None;
+        for at in lo..hi {
+            if at > lo && breakable[at] && gaps_us[at] >= min_gap_us {
+                let off_middle = (2 * before).abs_diff(width);
+                let better = best.is_none_or(|(_, gap, other)| {
+                    gaps_us[at] > gap || (gaps_us[at] == gap && off_middle < other)
+                });
+                if better {
+                    best = Some((at, gaps_us[at], off_middle));
+                }
+            }
+            before += widths[at];
+        }
+        let Some((at, _, _)) = best else { continue };
+        cuts.push(at);
+        pending.push((lo, at));
+        pending.push((at, hi));
+    }
+    cuts.sort_unstable();
+    cuts
+}
+
+fn phrase_gap_us(gaps_us: &[u64]) -> u64 {
+    let mut sorted: Vec<u64> = gaps_us.iter().skip(1).copied().collect();
+    if sorted.is_empty() {
+        return 0;
+    }
+    sorted.sort_unstable();
+    sorted[sorted.len() / 2].saturating_mul(PHRASE_GAP_MULTIPLE)
+}
+
+fn split_runaway(
+    page: u16,
+    group: Vec<RawSyllable>,
+    options: &BuildOptions,
+) -> Vec<(u16, Vec<RawSyllable>)> {
+    let widths: Vec<usize> = group.iter().map(|r| r.text.chars().count()).collect();
+    if widths.iter().sum::<usize>() <= options.runaway_line_chars {
+        return vec![(page, group)];
+    }
+
+    let gaps_us: Vec<u64> = group
+        .iter()
+        .enumerate()
+        .map(|(i, raw)| match i.checked_sub(1) {
+            Some(prev) => raw.time_us.saturating_sub(group[prev].time_us),
+            None => 0,
+        })
+        .collect();
+
+    let mut breakable: Vec<bool> = group
+        .iter()
+        .enumerate()
+        .map(|(i, raw)| {
+            raw.text.starts_with(char::is_whitespace)
+                || i.checked_sub(1).is_some_and(|p| ends_word(&group[p].text))
+        })
+        .collect();
+    if !breakable[1..].contains(&true) {
+        breakable.fill(true);
+    }
+
+    let cuts = split_points(
+        &widths,
+        &gaps_us,
+        &breakable,
+        options.max_line_chars,
+        phrase_gap_us(&gaps_us),
+    );
+
+    let mut out = Vec::with_capacity(cuts.len() + 1);
+    let mut rest = group;
+    for at in cuts.into_iter().rev() {
+        let tail = rest.split_off(at);
+        out.push((page, tail));
+    }
+    out.push((page, rest));
+    out.reverse();
+    out
 }
 
 fn divide_syllables(raws: &mut [RawSyllable], marked: bool) -> WordEnds {
@@ -279,6 +458,12 @@ fn divide_syllables(raws: &mut [RawSyllable], marked: bool) -> WordEnds {
 /// filtering, optional banner trimming, and shouted-text recasing.
 #[must_use]
 pub fn build_timeline(mut raws: Vec<RawSyllable>, options: &BuildOptions) -> LyricTimeline {
+    raws.retain(|r| !r.text.is_empty() || r.break_before != LineBreak::None);
+    if raws.is_empty() {
+        return LyricTimeline::default();
+    }
+    raws.sort_by_key(|r| r.time_us);
+
     let marked = raws.iter().any(|r| r.break_before != LineBreak::None);
     let word_ends = divide_syllables(&mut raws, marked);
 
@@ -286,67 +471,106 @@ pub fn build_timeline(mut raws: Vec<RawSyllable>, options: &BuildOptions) -> Lyr
     let mut current: Vec<RawSyllable> = Vec::new();
     let mut chars = 0_usize;
     let mut page = 0_u16;
+    let mut prev_time_us: Option<u64> = None;
 
     for raw in raws {
         let len = raw.text.chars().count();
-        let new_line = match current.last() {
-            None => false,
-            Some(last) if marked => {
-                raw.break_before != LineBreak::None
-                    || (chars + len > options.runaway_line_chars && starts_word(Some(last), &raw))
+        let mut start_new_line = false;
+        let mut start_new_page = false;
+
+        if marked {
+            match raw.break_before {
+                LineBreak::Page => {
+                    start_new_line = true;
+                    start_new_page = true;
+                }
+                LineBreak::Line => start_new_line = true,
+                LineBreak::None => {
+                    if !options.split_runaway_by_gap
+                        && let Some(last) = current.last()
+                        && chars + len > options.runaway_line_chars
+                        && starts_word(Some(last), &raw)
+                    {
+                        start_new_line = true;
+                    }
+                }
             }
-            Some(last) => {
-                let gap = raw.time_us.saturating_sub(last.time_us);
-                gap >= options.max_gap_us
-                    || (chars + len > options.max_line_chars && starts_word(Some(last), &raw))
-            }
-        };
-        if new_line {
+        } else if let Some(prev) = prev_time_us {
+            let gap = raw.time_us.saturating_sub(prev);
+            let too_long = chars + len > options.max_line_chars
+                && (!options.break_unmarked_at_word_only
+                    || current
+                        .last()
+                        .is_some_and(|last| starts_word(Some(last), &raw)));
+            start_new_line = gap >= options.max_gap_us || too_long;
+        }
+
+        if start_new_line && !current.is_empty() {
             groups.push((page, std::mem::take(&mut current)));
             chars = 0;
-            if raw.break_before == LineBreak::Page {
-                page = page.saturating_add(1);
-            }
+        }
+        if start_new_page && !groups.is_empty() {
+            page = page.saturating_add(1);
+        }
+        if raw.text.is_empty() {
+            prev_time_us = Some(raw.time_us);
+            continue;
         }
         chars += len;
+        prev_time_us = Some(raw.time_us);
         current.push(raw);
     }
     if !current.is_empty() {
         groups.push((page, current));
     }
 
-    let starts: Vec<u64> = groups
+    if marked && options.split_runaway_by_gap {
+        groups = groups
+            .into_iter()
+            .flat_map(|(line_page, group)| split_runaway(line_page, group, options))
+            .collect();
+    }
+
+    let all_times: Vec<u64> = groups
         .iter()
-        .map(|(_, g)| g.first().map_or(0, |r| r.time_us))
+        .flat_map(|(_, g)| g.iter().map(|r| r.time_us))
         .collect();
 
     let mut lines: Vec<LyricLine> = Vec::with_capacity(groups.len());
-    for (i, (line_page, group)) in groups.into_iter().enumerate() {
-        let next_line = starts.get(i + 1).copied();
+    let mut flat_index = 0_usize;
+    for (line_page, group) in groups {
         let count = group.len();
         let mut syllables: Vec<Syllable> = Vec::with_capacity(count);
-        let times: Vec<u64> = group.iter().map(|r| r.time_us).collect();
         for (j, raw) in group.into_iter().enumerate() {
-            let start_us = times[j];
-            let natural = match times.get(j + 1) {
-                Some(&next) => next,
-                None => match (options.max_hold_us, next_line) {
+            let start_us = raw.time_us;
+            let next_any = all_times
+                .get(flat_index + 1)
+                .copied()
+                .filter(|&t| t > start_us);
+            let is_last_in_line = j + 1 == count;
+            let natural = if is_last_in_line {
+                match (options.max_hold_us, next_any) {
                     (Some(max_hold), Some(next)) => start_us.saturating_add(max_hold).min(next),
                     (Some(max_hold), None) => start_us.saturating_add(max_hold),
                     (None, Some(next)) => next,
                     (None, None) => start_us.saturating_add(options.default_hold_us),
-                },
+                }
+            } else {
+                next_any.unwrap_or_else(|| start_us.saturating_add(options.default_hold_us))
             };
-            let end_us = raw.end_us.map_or(natural, |e| e.min(natural)).max(start_us);
+            let end_us = match raw.end_us.filter(|&e| e > start_us) {
+                Some(explicit) => explicit.min(natural),
+                None => natural,
+            };
             let mut text = raw.text;
             if options.trim_line_whitespace {
                 if j == 0 {
                     text = text.trim_start().to_owned();
                 }
-                if j + 1 == count {
+                if is_last_in_line {
                     text.truncate(text.trim_end().len());
                 }
-            } else if j + 1 == count && word_ends.divided() && text.ends_with(SYLLABLE_DIVIDER) {
+            } else if is_last_in_line && word_ends.divided() && text.ends_with(SYLLABLE_DIVIDER) {
                 text.pop();
             }
             syllables.push(Syllable {
@@ -354,6 +578,7 @@ pub fn build_timeline(mut raws: Vec<RawSyllable>, options: &BuildOptions) -> Lyr
                 start_us,
                 end_us,
             });
+            flat_index += 1;
         }
         let mut line = LyricLine {
             start_us: 0,
@@ -485,6 +710,60 @@ mod tests {
         assert_eq!(tl.lines[1].page, tl.lines[0].page + 1);
         assert_eq!(tl.line_at(1_200_000), Some(0));
         assert_eq!(tl.line_at(2_000_000), Some(1));
+        assert_eq!(tl.line_containing(1_200_000), Some(0));
+        assert_eq!(tl.line_containing(500_000), None);
         assert_eq!(tl.next_line_from(1_500_000), Some(1));
+        assert_eq!(tl.page_count(), 2);
+        assert_eq!(tl.plain_text(), "Hello\nworld");
+        assert_eq!(
+            preview_of_plain_text("Karaoke by Example\n\nHello\nworld", 2),
+            vec!["Hello", "world"]
+        );
+    }
+
+    #[test]
+    fn splits_runaway_marked_line_at_widest_phrase_pause() {
+        let words = [
+            "One ", "long ", "opening ", "phrase ", "of ", "words ", "here ", "and ", "now ",
+            "the ", "second ", "phrase ", "comes ", "after ", "a ", "real ", "pause ", "in ",
+            "the ", "singing ", "of ", "this ", "verse",
+        ];
+        let mut t = 0_u64;
+        let raws: Vec<RawSyllable> = words
+            .iter()
+            .enumerate()
+            .map(|(i, &w)| {
+                if i == 9 {
+                    t += 1_500_000;
+                } else if i > 0 {
+                    t += 200_000;
+                }
+                RawSyllable {
+                    time_us: t,
+                    text: w.to_owned(),
+                    break_before: if i == 0 {
+                        LineBreak::Line
+                    } else {
+                        LineBreak::None
+                    },
+                    end_us: None,
+                }
+            })
+            .collect();
+        let options = BuildOptions {
+            runaway_line_chars: 100,
+            max_line_chars: 40,
+            max_hold_us: None,
+            trim_banners: false,
+            drop_contact_only_lines: false,
+            trim_line_whitespace: false,
+            split_runaway_by_gap: true,
+            break_unmarked_at_word_only: false,
+            ..BuildOptions::default()
+        };
+        let tl = build_timeline(raws, &options);
+        assert_eq!(tl.line_count(), 2);
+        assert!(tl.lines[0].text().starts_with("One "));
+        assert!(tl.lines[1].text().starts_with("the "));
     }
 }
