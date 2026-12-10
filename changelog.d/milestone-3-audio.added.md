@@ -1,1 +1,0 @@
-- Added `sm-audio-out` (`cpal` output stream helpers, Windows COM MTA guard, default-device watching, and audio-thread constants), `sm-bank` (known General MIDI SoundFont catalog, digest verification, and HTTPS archive download/install), and `sm-midi-io` (MIDI port listing/matching/opening, reconnection state machine, and Active Sensing liveness watch).
