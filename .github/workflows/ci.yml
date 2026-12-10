@@ -63,10 +63,14 @@ jobs:
       os: '["ubuntu-26.04", "windows-2025", "macos-26"]'
       # cargo deny (needs deny.toml) when the dependencies change.
       deny: ${{ contains(fromJSON(needs.changes.outputs.groups), 'deps') }}
-      # ALSA for cpal and midir; X11/Wayland headers, which SDL3's from-source build refuses to go without.
+      # ALSA for cpal and midir, and SDL3's build dependencies (wiki.libsdl.org/SDL3/README-linux):
+      # its from-source build stops on any backend it enables by default and cannot find.
       linux-packages: >-
-        libasound2-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev
-        libxfixes-dev libxkbcommon-dev libwayland-dev libegl-dev libgl-dev
+        libasound2-dev libpulse-dev libaudio-dev libfribidi-dev libjack-jackd2-dev libsndio-dev
+        libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev
+        libxtst-dev libxkbcommon-dev libdrm-dev libgbm-dev libgl-dev libgles-dev
+        libegl-dev libdbus-1-dev libibus-1.0-dev libudev-dev libthai-dev
+        libpipewire-0.3-dev libwayland-dev libdecor-0-dev liburing-dev
 
   # Fragments in changelog.d/; passes when the repository keeps none.
   changelog:
