@@ -1,1 +1,0 @@
-- Add the `screen` layer crates: `sm-qr` (QR matrix encoding and SDL3 drawing), `sm-text` (font discovery, CJK/Thai fallbacks, outlined composition, `TextCache`, and multi-size `Text`), and `sm-ui` (SDL3 widgets, glyphs, shapes, color math, `Theme` value, TV `Scale`, and D-pad focus).

@@ -497,7 +497,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "sm-androidlog"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "tracing",
  "tracing-subscriber",
@@ -505,7 +505,7 @@ dependencies = [
 
 [[package]]
 name = "sm-locale"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "askama",
  "fluent-bundle",
@@ -515,11 +515,11 @@ dependencies = [
 
 [[package]]
 name = "sm-osopen"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "sm-qr"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "qrcode",
  "sdl3",
@@ -528,7 +528,7 @@ dependencies = [
 
 [[package]]
 name = "sm-register"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "tracing",
@@ -537,7 +537,7 @@ dependencies = [
 
 [[package]]
 name = "sm-text"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "sdl3",
  "sdl3-ttf-sys",
@@ -547,7 +547,7 @@ dependencies = [
 
 [[package]]
 name = "sm-ui"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "sdl3",
  "sdl3-ttf-sys",
