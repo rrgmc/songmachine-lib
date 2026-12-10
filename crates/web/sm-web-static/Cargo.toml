@@ -1,0 +1,12 @@
+[package]
+name = "sm-web-static"
+description = "Embedded stylesheet, UI script, and vendored htmx shared by the web tools."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
