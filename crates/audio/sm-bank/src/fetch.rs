@@ -107,8 +107,7 @@ pub fn http_agent(user_agent: Option<&str>) -> ureq::Agent {
     let mut builder = ureq::Agent::config_builder()
         .https_only(true)
         .timeout_connect(Some(Duration::from_secs(30)))
-        .timeout_recv_response(Some(Duration::from_secs(60)))
-        .timeout_per_read(Some(Duration::from_secs(60)));
+        .timeout_recv_response(Some(Duration::from_secs(60)));
     if let Some(ua) = user_agent {
         builder = builder.user_agent(ua);
     }
