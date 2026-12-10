@@ -1,1 +1,0 @@
-- `sm-locale` writes numbers with a decimal comma in Brazilian Portuguese (`1,5 MB`), with `Locale::decimal_separator` saying which.

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-10
+
+### Added
+
+- `sm-locale` writes numbers with a decimal comma in Brazilian Portuguese (`1,5 MB`), with `Locale::decimal_separator` saying which.
+
 ## [0.6.1] - 2026-12-10
 
 ### Added
