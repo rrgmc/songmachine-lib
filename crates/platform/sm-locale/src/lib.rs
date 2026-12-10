@@ -133,6 +133,20 @@ impl Locale {
     pub fn reads_zero_as_one(self) -> bool {
         matches!(self, Locale::BrazilianPortuguese)
     }
+
+    /// The character between a number's whole part and its fraction: `.` in English, `,` in
+    /// Portuguese.
+    ///
+    /// A [`Catalog`] writes every number passed to a message with it, so `{ $size } MB` reads `1.5 MB`
+    /// in English and `1,5 MB` in Portuguese. No thousands separator: the numbers these surfaces
+    /// show are small, and a grouped `1.024` would read as a decimal to the other language.
+    #[must_use]
+    pub fn decimal_separator(self) -> char {
+        match self {
+            Locale::English => '.',
+            Locale::BrazilianPortuguese => ',',
+        }
+    }
 }
 
 impl Default for Locale {
@@ -424,6 +438,9 @@ impl Catalog {
             .collect();
         let mut bundle = FluentBundle::new_concurrent(vec![locale.langid()]);
         bundle.set_use_isolating(false);
+        if locale.decimal_separator() == ',' {
+            bundle.set_formatter(Some(decimal_comma));
+        }
         bundle
             .add_resource(resource)
             .map_err(|errors| errors.iter().map(ToString::to_string).collect::<Vec<_>>())?;
@@ -510,6 +527,19 @@ impl fmt::Debug for Catalog {
             .field("keys", &self.keys().len())
             .finish()
     }
+}
+
+/// Writes a number with a decimal comma, for a locale whose
+/// [`decimal_separator`](Locale::decimal_separator) is one.
+///
+/// Fluent's own number formatting writes a point whatever the locale, and calls this for every
+/// number it renders; `None` would leave its rendering as it is. Only numbers are touched, so a
+/// string argument such as a file name keeps its points.
+fn decimal_comma<M>(value: &FluentValue<'_>, _memoizer: &M) -> Option<String> {
+    let FluentValue::Number(number) = value else {
+        return None;
+    };
+    Some(number.as_string().replace('.', ","))
 }
 
 /// Finding a plural that says zero with its `[one]`, for [`check_catalogs`].
@@ -766,6 +796,34 @@ mod tests {
     #[test]
     fn english_is_the_default_because_it_is_what_every_message_is_written_in() {
         assert_eq!(Locale::default(), Locale::English);
+    }
+
+    #[test]
+    fn numbers_use_the_locales_decimal_separator() {
+        let source = "size = { $size } MB, { $name }\nbars = { $count ->\n    [0] none\n    [one] { $count } bar\n   *[other] { $count } bars\n }\n";
+        let args = |size: f64| -> [(&str, FluentValue<'_>); 2] {
+            [("size", size.into()), ("name", "kit.v2.sf2".into())]
+        };
+        let english = Catalog::new(Locale::English, source).expect("the catalog parses");
+        assert_eq!(english.msg_with("size", &args(1.5)), "1.5 MB, kit.v2.sf2");
+        let portuguese =
+            Catalog::new(Locale::BrazilianPortuguese, source).expect("the catalog parses");
+        assert_eq!(
+            portuguese.msg_with("size", &args(1.5)),
+            "1,5 MB, kit.v2.sf2"
+        );
+        // A whole number has no separator, and still chooses its plural by its value.
+        assert_eq!(
+            portuguese.msg_with("bars", &[("count", 12.into())]),
+            "12 bars"
+        );
+        assert_eq!(
+            Locale::ALL
+                .iter()
+                .map(|locale| locale.decimal_separator())
+                .collect::<String>(),
+            ".,"
+        );
     }
 
     #[test]
