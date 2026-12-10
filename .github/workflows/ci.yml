@@ -1,0 +1,94 @@
+# Managed by personal-rules (v0.11.0); /personal-rules:check compares it with the template.
+name: CI
+
+# Pull request runs are titled "PR #<number>: <title>"; an empty run-name keeps GitHub's default.
+run-name: >-
+  ${{ github.event_name == 'pull_request'
+  && format('PR #{0}: {1}', github.event.pull_request.number, github.event.pull_request.title)
+  || '' }}
+
+on:
+  push:
+    branches: [master]
+  # labeled/unlabeled: the label ci:full runs every platform, and no-changelog re-runs the changelog
+  # check.
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  # The merge queue's runs, when the repository turns the queue on; they run every platform.
+  merge_group:
+  # The release runs this workflow on the tag, with every platform, before it publishes.
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its older run; every other run has a group of its own, because
+# a group keeps one waiting run and cancels the rest, and the full runs on master must all finish.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # docs, version or code, and which parts changed: docs-only and version-only changes skip builds.
+  # Tiered CI: a pull request builds on Linux; pushes to master, the merge queue, releases and the
+  # label ci:full run every platform. `ci-mode: full` in .github/personal-rules.yml runs every
+  # platform every time (/personal-rules:ci-mode full).
+  changes:
+    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v0.11.0
+    with:
+      version-files: Cargo.toml
+      # More paths that never need a build (docs, *.md, .claude/, issue templates and editor
+      # settings are built in):
+      ignore: tools/dev/ Taskfile.yml
+      # Components (see ci-component-*.yml), one per line: <name>: <paths>
+      # components: |
+      #   android: apps/android
+      # Signals for jobs only some files need, one per line: <name>: <paths>
+      groups: |
+        deps: Cargo.lock deny.toml
+      # Code only one platform compiles: changing it also runs that platform on a pull request.
+      platforms: |
+        windows: crates/*/windows.rs
+        macos: crates/*/macos.rs
+
+  build:
+    needs: changes
+    if: needs.changes.outputs.main == 'true'
+    uses: RangelReale/personal-ai-rules/.github/workflows/rust-ci.yml@v0.11.0
+    with:
+      full: ${{ needs.changes.outputs.full }}  # all platforms only when it matters
+      platforms: ${{ needs.changes.outputs.platforms }}  # and one platform when its own code changed
+      # The full matrix: the platforms the project supports. Pull requests run on Linux.
+      os: '["ubuntu-26.04", "windows-2025", "macos-26"]'
+      # cargo deny (needs deny.toml) when the dependencies change.
+      deny: ${{ contains(fromJSON(needs.changes.outputs.groups), 'deps') }}
+      # ALSA for cpal and midir; X11/Wayland headers, which SDL3's from-source build refuses to go without.
+      linux-packages: >-
+        libasound2-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev
+        libxfixes-dev libxkbcommon-dev libwayland-dev libegl-dev libgl-dev
+
+  # Fragments in changelog.d/; passes when the repository keeps none.
+  changelog:
+    needs: changes
+    if: github.event_name == 'pull_request'
+    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v0.11.0
+    with:
+      kind: ${{ needs.changes.outputs.kind }}
+
+  # The only check branch protection requires. Skipped jobs pass, so jobs can be added without
+  # touching the protection: list every other job in needs.
+  ci-result:
+    name: CI result
+    needs: [changes, build, changelog]
+    if: always()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for result in $RESULTS; do
+            case "$result" in success | skipped) ;; *) exit 1 ;; esac
+          done

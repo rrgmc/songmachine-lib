@@ -46,8 +46,10 @@ Run everything through `Taskfile.yml` (`task` alone lists all tasks):
 - **Always work in a git worktree, never in the main checkout**: `EnterWorktree`, or
   `git worktree add -b <branch> .claude/worktrees/<branch> master`. Keep the main checkout on a
   clean `master`. After merging, remove the worktree and delete the branch.
-- **Merging**: `.github/personal-rules.yml` is `stage: early` — merge locally to `master` with
-  `git merge --no-ff <branch>` after `task check` passes, then push.
+- **Merging**: `.github/personal-rules.yml` is `stage: established` — after `task check` passes,
+  push the branch, open a pull request and merge it with `gh pr merge --merge` once `CI result`
+  passes. `master` takes no direct pushes. CI does not run `task check:layers` or
+  `check:local-refs`: run them locally.
 - **Conventional Commits**, lower case: `feat(sm-ui): …`, `docs(plans): …`.
 - **US English everywhere**: text, identifiers, comments, docs. Data the applications already read
   keeps its spelling.
