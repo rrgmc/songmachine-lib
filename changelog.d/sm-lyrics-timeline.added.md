@@ -1,0 +1,1 @@
+- Extend `sm-lyrics` timeline helpers with `LyricTimeline::page_count`, `plain_text`, `line_containing`, `preview_of`, `preview_of_plain_text`, gap-based runaway line splitting (`BuildOptions::split_runaway_by_gap`), and `BuildOptions::break_unmarked_at_word_only`.
