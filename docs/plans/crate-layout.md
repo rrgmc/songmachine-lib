@@ -132,11 +132,18 @@ application wants staves.
 
 ### 3. Audio
 
+Done (`v0.3.0` / `v0.3.1`): all three crates landed in `crates/audio/`, the Colombo GM GS2 archive
+is hosted once on `songmachine-lib`'s `bank-colombogmgs2-17.11` release (recorded in
+[`docs/decisions/repository.md`](../decisions/repository.md#where-shared-soundfont-archives-are-hosted)),
+and all three applications switched — PianoMachine (PR #120, updating `from-karaokemachine.md`),
+KaraokeMachine (PR #285, deleting `km-banks` and `km-audio`'s `apartment.rs`), and TickTapDrum
+(PR #56, updating `docs/DESIGN.md`).
+
 | Crate | From | Then switches | Notes |
 |---|---|---|---|
-| `sm-audio-out` | `pm-audio/src/output.rs` (from `km-audio`'s `audio.rs` and `level.rs`) | PianoMachine, KaraokeMachine, TickTapDrum | The `cpal` stream, which errors end it (`DeviceNotAvailable`, `StreamInvalidated`), COM's multithreaded apartment on Windows, and the audio-thread rules (64-sample blocks, no allocation or lock in the callback). Each product keeps its own sequencer. |
-| `sm-bank` | `km-banks` (the known-bank table, digest), `pm-machine-core/src/fetch.rs`, `dm-bank` | all three | Known banks, the download with its status thread and size checks, verification, install. The Colombo archive is the same bytes in all three; one hosting place, recorded in a decision. Bundled banks (`pm-bank`'s GeneralUser GS) stay in the product. |
-| `sm-midi-io` | `pm-midi` and `dm-midi` | PianoMachine, TickTapDrum | MIDI ports in and out, the Active Sensing watch (`liveness`). Output level stays in PianoMachine unless TickTapDrum wants it. |
+| [x] `sm-audio-out` | `pm-audio/src/output.rs` (from `km-audio`'s `audio.rs` and `level.rs`) | PianoMachine, KaraokeMachine, TickTapDrum | The `cpal` stream, which errors end it (`DeviceNotAvailable`, `StreamInvalidated`), COM's multithreaded apartment on Windows, and the audio-thread rules (64-sample blocks, no allocation or lock in the callback). Each product keeps its own sequencer. |
+| [x] `sm-bank` | `km-banks` (the known-bank table, digest), `pm-machine-core/src/fetch.rs`, `dm-bank` | all three | Known banks, the download with its status thread and size checks, verification, install. The Colombo archive is the same bytes in all three; one hosting place, recorded in a decision. Bundled banks (`pm-bank`'s GeneralUser GS) stay in the product. |
+| [x] `sm-midi-io` | `pm-midi` and `dm-midi` | PianoMachine, TickTapDrum | MIDI ports in and out, the Active Sensing watch (`liveness`). Output level stays in PianoMachine unless TickTapDrum wants it. |
 
 ### 4. Mobile glue
 
@@ -188,6 +195,3 @@ These are not moving, so nobody needs to ask again:
 - **KaraokeMachine's logging crates**: PianoMachine logs through `tracing` with its own small
   setup. Moving KaraokeMachine's five logging crates is worth it only if PianoMachine wants a log
   file or a live log view.
-- **Stale reasons**: TickTapDrum's `DESIGN.md` says it reuses KaraokeMachine's building blocks but
-  not its crates. Once `sm-audio-out` and `sm-bank` exist, that reasoning no longer holds; update
-  it when TickTapDrum switches.
