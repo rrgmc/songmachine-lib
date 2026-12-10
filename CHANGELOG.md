@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-10
+
+### Added
+
+- Add the mobile glue crates in `platform`: `sm-android` (JNI context publishing for `cpal`/`midir`, Activity calls, APK `MANIFEST` asset unpacking, audio focus policy and JNI plumbing, internal/external storage queries, panic guard and logger) and `sm-ios` (container directory handoff, C FFI panic guard and string reader, and panic logger).
+
 ## [0.3.1] - 2026-12-09
 
 ### Fixed

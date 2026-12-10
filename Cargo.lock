@@ -1355,7 +1355,7 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
 name = "sm-android"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "jni",
  "ndk-context",
@@ -1364,7 +1364,7 @@ dependencies = [
 
 [[package]]
 name = "sm-androidlog"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "tracing",
  "tracing-subscriber",
@@ -1372,7 +1372,7 @@ dependencies = [
 
 [[package]]
 name = "sm-audio-out"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "cpal",
  "thiserror 2.0.21",
@@ -1382,7 +1382,7 @@ dependencies = [
 
 [[package]]
 name = "sm-bank"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "rustls",
  "sha1",
@@ -1395,14 +1395,14 @@ dependencies = [
 
 [[package]]
 name = "sm-ios"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "tracing",
 ]
 
 [[package]]
 name = "sm-locale"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "askama",
  "fluent-bundle",
@@ -1412,18 +1412,18 @@ dependencies = [
 
 [[package]]
 name = "sm-midi-io"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "midir",
 ]
 
 [[package]]
 name = "sm-osopen"
-version = "0.3.1"
+version = "0.4.0"
 
 [[package]]
 name = "sm-qr"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "qrcode",
  "sdl3",
@@ -1432,7 +1432,7 @@ dependencies = [
 
 [[package]]
 name = "sm-register"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "tracing",
@@ -1441,7 +1441,7 @@ dependencies = [
 
 [[package]]
 name = "sm-text"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "sdl3",
  "sdl3-ttf-sys",
@@ -1451,7 +1451,7 @@ dependencies = [
 
 [[package]]
 name = "sm-ui"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "sdl3",
  "sdl3-ttf-sys",
