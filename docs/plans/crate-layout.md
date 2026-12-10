@@ -103,15 +103,16 @@ on any dependency that breaks the table below. It runs first in `task check`.
 
 ### 1. Platform, from PianoMachine
 
-These are near-identical in KaraokeMachine and PianoMachine (mostly comments differ), so they make
-the cheapest first move and prove that the pinning works.
+Done (`v0.1.0`): all four crates landed in `crates/platform/`, both PianoMachine and KaraokeMachine
+switched and deleted their copies, and the rows were removed from PianoMachine's
+`docs/architecture/from-karaokemachine.md`.
 
 | Crate | From | Then switches | Notes |
 |---|---|---|---|
-| `sm-locale` | `pm-locale` | PianoMachine, KaraokeMachine | Fluent catalogs, locale from cookie and `Accept-Language`, the askama `\|t` filter behind the `askama` feature. TickTapDrum uses `fluent-bundle` directly; it switches only if it wants the filter or the locale choice. |
-| `sm-osopen` | `pm-osopen` | PianoMachine, KaraokeMachine | `open`, `open_url`, the Windows quoting. |
-| `sm-androidlog` | `pm-androidlog` | PianoMachine, KaraokeMachine | `Logcat` takes its tag from the application. |
-| `sm-register` | `pm-register` | PianoMachine, KaraokeMachine | File-type association per user, taken from KaraokeMachine's `--register`. The extensions and names are passed in. |
+| [x] `sm-locale` | `pm-locale` | PianoMachine, KaraokeMachine | Fluent catalogs, locale from cookie and `Accept-Language`, Portuguese `[0]` plural check, the askama `\|t` filter behind the `askama` feature. Cookie name is passed by the application. TickTapDrum uses `fluent-bundle` directly; it switches only if it wants the filter or the locale choice. |
+| [x] `sm-osopen` | `pm-osopen` | PianoMachine, KaraokeMachine | `open`, `open_url`, the Windows quoting. |
+| [x] `sm-androidlog` | `pm-androidlog` | PianoMachine, KaraokeMachine | `Logcat` takes its tag from the application; includes `install_panic_logger`. |
+| [x] `sm-register` | `pm-register` | PianoMachine, KaraokeMachine | File-type association per user, with multi-size Linux icon sets. Extensions, ProgIDs, desktop entries and icons are passed in. |
 
 ### 2. Screen, from PianoMachine's `pm-ui`
 
