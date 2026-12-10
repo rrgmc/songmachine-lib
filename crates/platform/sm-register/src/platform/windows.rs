@@ -155,7 +155,7 @@ mod tests {
     #[test]
     fn writes_the_class_and_points_the_extensions_at_it() {
         let (_scratch, classes) = Scratch::new("write");
-        let exe = Path::new(r"C:\Programs\SongMachine\songmachine.exe");
+        let exe = Path::new(r"D:\tunes\SongMachine\songmachine.exe");
         write(&classes, &TYPE, exe).unwrap();
         let class = classes.open(TYPE.prog_id).unwrap();
         assert_eq!(class.get_string("").unwrap(), "Test package");
@@ -164,7 +164,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             command.get_string("").unwrap(),
-            r#""C:\Programs\SongMachine\songmachine.exe" "%1""#
+            r#""D:\tunes\SongMachine\songmachine.exe" "%1""#
         );
         for extension in TYPE.extensions {
             let key = classes.open(format!(".{extension}")).unwrap();
@@ -190,7 +190,7 @@ mod tests {
             .unwrap();
         drop(first);
 
-        let exe = Path::new(r"C:\sm\songmachine.exe");
+        let exe = Path::new(r"D:\tunes\sm\songmachine.exe");
         write(&classes, &TYPE, exe).unwrap();
         // Twice, as a reinstall does: the class before must stay the other program's.
         write(&classes, &TYPE, exe).unwrap();
@@ -217,7 +217,7 @@ mod tests {
     #[test]
     fn leaves_an_extension_alone_that_another_program_took_since() {
         let (_scratch, classes) = Scratch::new("taken");
-        write(&classes, &TYPE, Path::new(r"C:\sm\songmachine.exe")).unwrap();
+        write(&classes, &TYPE, Path::new(r"D:\tunes\sm\songmachine.exe")).unwrap();
         classes
             .create(".smtesta")
             .unwrap()
