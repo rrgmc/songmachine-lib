@@ -862,7 +862,7 @@ impl<C> TextCache<C> {
     ///
     /// Each call does at least one stage when `until` is still ahead, and a stage is indivisible
     /// except the composite, which stops within a scanline of `until`. So a call can overrun by
-    /// one stage, of which the longest is rendering the glyph run.
+    /// one stage. The longest are the two read-backs of the whole glyph run and the upload.
     pub fn prepare(
         &mut self,
         font: &Font<'static>,
