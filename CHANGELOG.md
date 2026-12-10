@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-10
+
+### Added
+
+- Add the `song` layer crates: `sm-pkg` (binary package container, linked-file path validation, and safe file naming), `sm-fixes` (MIDI fix types, wire-compatible JSON format, `ChannelFixes` table, GM program names, and time-base-agnostic detectors), `sm-melody` (per-channel note/event measurement and vocal melody channel detection/ranking), and `sm-lyrics` (encoding detection, text folding, contact redaction, spacing/word-end classification, annotations/chord marks, notices/banners, shouted-text recasing, microsecond `LyricTimeline`, MIDI lyric extraction, and shared `lyrics` + `sync` suitability scoring).
+
 ## [0.5.0] - 2026-12-10
 
 ### Added
