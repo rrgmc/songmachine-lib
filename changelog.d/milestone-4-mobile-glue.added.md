@@ -1,0 +1,1 @@
+Add the mobile glue crates in `platform`: `sm-android` (JNI context publishing for `cpal`/`midir`, Activity calls, APK `MANIFEST` asset unpacking, audio focus policy and JNI plumbing, internal/external storage queries, panic guard and logger) and `sm-ios` (container directory handoff, C FFI panic guard and string reader, and panic logger).
