@@ -16,20 +16,30 @@ publish = false
 # Pinned versions follow the applications (toolchain, sdl3, sdl3-ttf-sys, cpal, rustysynth fork).
 anyhow = "1.0.104"
 askama = "0.16.0"
+cpal = "0.18.2"
 fluent-bundle = "0.16.0"
 fluent-syntax = "0.12.0"
+midir = "0.11.1"
 qrcode = { version = "0.14.1", default-features = false }
 # Static everywhere except Android (shared `build-from-source`) and Tizen softfp (`use-pkg-config`).
 # Every `screen` crate declares that split in its own Cargo.toml.
 sdl3 = { version = "0.23.0", features = ["build-from-source-static", "ttf", "unsafe_textures"] }
 # Disable vendored HarfBuzz and plutosvg: they compile against the debug CRT on MSVC and break linking.
 sdl3-ttf-sys = { version = "0.7.2", features = ["no-sdlttf-harfbuzz", "no-sdlttf-plutosvg"] }
+sha1 = "0.11.0"
+sha2 = "0.11.0"
 sm-text = { path = "crates/screen/sm-text" }
 thiserror = "2.0.20"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 unic-langid = { version = "0.9.6", features = ["macros"] }
+# TLS via rustls with ring + bundled webpki-roots: avoids aws-lc-sys (which breaks on Windows
+# MSVC/NASM and Android NDK) and behaves the same on desktop, Android, and iOS.
+rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
+ureq = { version = "3.4.0", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+windows = "0.62.2"
 windows-registry = "0.6.1"
+zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

@@ -14,4 +14,5 @@ How the workspace is built is in [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [How the applications use it](repository.md#how-the-applications-use-it)
 - [License](repository.md#license)
 - [What a committed file may say about the machine it was written on](repository.md#what-a-committed-file-may-say-about-the-machine-it-was-written-on)
+- [Where shared SoundFont archives are hosted](repository.md#where-shared-soundfont-archives-are-hosted)
 - [How work reaches master](repository.md#how-work-reaches-master)
