@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-10
+
+### Fixed
+
+- `sm-lyrics` reads Shift-JIS lyrics and titles as Shift-JIS when arrows, stars and other symbols outnumber the kana and kanji (`↓VIB`), or when one byte in the file is not valid Shift-JIS, instead of falling back to windows-1252.
+
 ## [0.7.0] - 2026-12-10
 
 ### Added
