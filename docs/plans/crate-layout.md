@@ -116,11 +116,16 @@ switched and deleted their copies, and the rows were removed from PianoMachine's
 
 ### 2. Screen, from PianoMachine's `pm-ui`
 
+Done (`v0.2.0`): all three crates landed in `crates/screen/`, PianoMachine switched (deleting
+`pm-ui` and `pm-display/src/qr.rs`, updating `from-karaokemachine.md` and the theme decision), and
+KaraokeMachine's `km-display` switched to `sm-text` and `sm-qr` (`sm-ui` is ready for
+KaraokeMachine's native interface when it lands).
+
 | Crate | From | Then switches | Notes |
 |---|---|---|---|
-| `sm-text` | `km-display/src/text.rs`, with `pm-ui/src/text.rs`'s additions | PianoMachine, then KaraokeMachine's `km-display` | KaraokeMachine's version is the base: outline ring, `TextCache`, CJK flag. PianoMachine adds the tiny size, Hangul second, and Thai with the Android `/system/fonts` fallbacks. The preferred font is passed in. Kerning stays off (SDL3_ttf without HarfBuzz). |
-| `sm-ui` | `pm-ui` (`widget`, `glyph`, `shapes`, `color`) | PianoMachine (deletes `pm-ui`), then KaraokeMachine's native interface | Draws its words through `sm-text`. **The theme becomes a value the application passes in**, replacing constants; this amends PianoMachine's "One look, fixed" decision. **New**: focus for a D-pad (an index over the widgets that take a press, moved by direction, the method of KaraokeMachine's `Keypad::move_focus`) and a TV `Scale` next to touch and mouse. Both are needed for KaraokeMachine on Android TV and Tizen. |
-| `sm-qr` | `pm-display/src/qr.rs` `QrMatrix` (from `km-display`'s `connect.rs`) | PianoMachine, KaraokeMachine | Module grid, dark runs, quiet zone. |
+| [x] `sm-text` | `km-display/src/text.rs`, with `pm-ui/src/text.rs`'s additions | PianoMachine, then KaraokeMachine's `km-display` | KaraokeMachine's version is the base: outline ring, `TextCache`, CJK flag. PianoMachine adds the tiny size, Hangul second, and Thai with the Android `/system/fonts` fallbacks. The preferred font is passed in. Kerning stays off (SDL3_ttf without HarfBuzz). |
+| [x] `sm-ui` | `pm-ui` (`widget`, `glyph`, `shapes`, `color`) | PianoMachine (deletes `pm-ui`), then KaraokeMachine's native interface | Draws its words through `sm-text`. **The theme becomes a value the application passes in**, replacing constants; this amends PianoMachine's "One look, fixed" decision. **New**: focus for a D-pad (an index over the widgets that take a press, moved by direction, the method of KaraokeMachine's `Keypad::move_focus`) and a TV `Scale` next to touch and mouse. Both are needed for KaraokeMachine on Android TV and Tizen. |
+| [x] `sm-qr` | `pm-display/src/qr.rs` `QrMatrix` (from `km-display`'s `connect.rs`) | PianoMachine, KaraokeMachine | Module grid, dark runs, quiet zone. |
 
 `pm-staff` stays in PianoMachine: only PianoMachine draws staves. It moves only if a second
 application wants staves.

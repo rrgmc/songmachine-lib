@@ -116,7 +116,7 @@ pub(crate) fn primary_candidates(
     }
     if cfg!(windows) {
         let windows =
-            std::env::var_os("WINDIR").map_or_else(|| PathBuf::from("C:\\Windows"), PathBuf::from);
+            std::env::var_os("WINDIR").map_or_else(|| PathBuf::from("C:/Windows"), PathBuf::from);
         for name in ["segoeui.ttf", "arial.ttf", "tahoma.ttf", "calibri.ttf"] {
             paths.push(windows.join("Fonts").join(name));
         }
@@ -193,7 +193,7 @@ pub fn find_fallback_fonts(configured: Option<&Path>, max: usize) -> Vec<PathBuf
         return vec![path.to_path_buf()];
     }
     let windows =
-        std::env::var_os("WINDIR").map_or_else(|| PathBuf::from("C:\\Windows"), PathBuf::from);
+        std::env::var_os("WINDIR").map_or_else(|| PathBuf::from("C:/Windows"), PathBuf::from);
     let resolve = |entry: &str| {
         if entry.starts_with('/') {
             PathBuf::from(entry)
