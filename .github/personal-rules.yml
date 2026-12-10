@@ -1,9 +1,9 @@
 # personal-rules: what this repository opted into. /personal-rules:check audits against it, and
 # the always-on rules read `stage` to decide how work reaches master.
-version: 0.10.0             # personal-rules version last applied
-stage: early                # early: merge locally, no CI | established: PR-only master, CI result required
+version: 0.11.0             # personal-rules version last applied
+stage: established          # early: merge locally, no CI | established: PR-only master, CI result required
 language: rust              # the main language, which holds the version: android | rust | go | cpp | none
-features: [changelog, license]  # any of: ci, release, changelog, dependabot, license, update-check
+features: [ci, changelog, license]  # any of: ci, release, changelog, dependabot, license, update-check
 release-environment: ''     # GitHub environment holding the signing secrets; '' = repository secrets
 # Features whose workflow the repository writes itself (ci, release): check audits what the rules
 # rely on, and never replaces the file with the template.

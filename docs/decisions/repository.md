@@ -111,8 +111,14 @@ new version from the publisher gets a new release tag, never a replaced asset.
 
 ## How work reaches master
 
-**Work happens in git worktrees and merges directly to `master` (`stage: early`)** (2026-12-09),
+**Work reaches `master` through pull requests on a green CI (`stage: established`)** (2026-12-10),
 recorded in [`.github/personal-rules.yml`](../../.github/personal-rules.yml). Every change is made
-in a worktree under `.claude/worktrees/<branch>`, verified locally with `task check`, merged into
-`master` with `git merge --no-ff`, and pushed. Pull requests and CI are not enabled while the
-initial milestones are landing.
+in a worktree under `.claude/worktrees/<branch>`, verified locally with `task check`, pushed, and
+merged with `gh pr merge --merge` once the required check `CI result` passes and the branch is up
+to date. A ruleset on `master` forbids direct pushes, force pushes and squash or rebase merges. CI
+is tiered: a pull request builds on Linux, plus Windows or macOS when their own files
+(`windows.rs`, `macos.rs`) change, or every platform with the label `ci:full`; pushes to `master`
+build every platform.
+
+Until 2026-12-10 (`stage: early`) changes merged locally with `git merge --no-ff` and there was no
+CI, while the initial milestones landed.
