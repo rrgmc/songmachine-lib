@@ -2,6 +2,7 @@
 
 use std::borrow::Cow;
 use std::collections::HashMap;
+use std::time::Instant;
 
 use sdl3::pixels::{Color, PixelFormat};
 use sdl3::render::{BlendMode, Canvas, FRect, RenderTarget, Texture, TextureCreator};
@@ -187,76 +188,158 @@ fn row_holds_ink(bitmap: &Bitmap, row: usize) -> bool {
         .any(|pixel| pixel[ALPHA] != 0)
 }
 
+/// Which source rows hold any ink in either layer: a row holding none is skipped whole.
+fn inked_rows(fill: &Bitmap, ring: &Bitmap) -> Vec<bool> {
+    (0..fill.height)
+        .map(|row| row_holds_ink(fill, row) || row_holds_ink(ring, row))
+        .collect()
+}
+
+/// Composes scanline `y` of `composed` from `fill` over its ring.
+///
+/// **Every scanline depends only on the sources, never on another scanline**, which is what lets
+/// [`OutlineComposition`] compose a band of them at a time and still produce exactly the bytes
+/// [`compose_outlined`] does.
+fn compose_row(
+    fill: &Bitmap,
+    ring: &Bitmap,
+    offset: usize,
+    inked: &[bool],
+    composed: &mut Bitmap,
+    y: usize,
+) {
+    let source_width = fill.width;
+    let source_height = fill.height;
+    let rows: [Option<usize>; 3] = std::array::from_fn(|dy| {
+        y.checked_sub(dy * offset)
+            .filter(|row| *row < source_height && inked[*row])
+            .map(|row| row * source_width)
+    });
+    if rows.iter().all(Option::is_none) {
+        return;
+    }
+
+    for x in 0..composed.width {
+        let columns: [Option<usize>; 3] = std::array::from_fn(|dx| {
+            x.checked_sub(dx * offset)
+                .filter(|column| *column < source_width)
+        });
+
+        let mut premultiplied = [0.0f32; ALPHA];
+        let mut alpha = 0.0f32;
+
+        for (index, (dx, dy)) in LAYERS.iter().enumerate() {
+            let (Some(row), Some(column)) = (rows[*dy], columns[*dx]) else {
+                continue;
+            };
+            let layer = if index + 1 == LAYERS.len() {
+                fill
+            } else {
+                ring
+            };
+            let start = (row + column) * 4;
+            let Some(pixel) = layer.pixels.get(start..start + 4) else {
+                continue;
+            };
+            if pixel[ALPHA] == 0 {
+                continue;
+            }
+            let source = f32::from(pixel[ALPHA]) / 255.0;
+            let kept = 1.0 - source;
+            for (channel, accumulated) in premultiplied.iter_mut().enumerate() {
+                *accumulated = f32::from(pixel[channel]) * source + *accumulated * kept;
+            }
+            alpha = source + alpha * kept;
+        }
+
+        if alpha <= 0.0 {
+            continue;
+        }
+        let into = (y * composed.width + x) * 4;
+        for (channel, accumulated) in premultiplied.iter_mut().enumerate() {
+            composed.pixels[into + channel] =
+                (*accumulated / alpha).round().clamp(0.0, 255.0) as u8;
+        }
+        composed.pixels[into + ALPHA] = (alpha * 255.0).round() as u8;
+    }
+}
+
 /// Composes `fill` centered over eight surrounding copies of `ring` spaced by `offset` pixels.
 ///
 /// The returned bitmap is `fill.width + offset * 2` by `fill.height + offset * 2`. Composing at
 /// full strength once and modulating alpha on blit ensures translucent text fades uniformly
 /// instead of letting overlapping ring passes darken the glyph interior.
+///
+/// **It is bound by its reads, not its arithmetic.** Nine scattered reads a pixel across a
+/// megabyte of bitmap is where the time goes: collapsing the eight ring layers into one alpha
+/// accumulation was measured byte-identical and saved nothing (11.14 ms against 11.19 ms on a
+/// lyric-line-sized run), so integer or fewer-multiply variants will not pay either. What does pay
+/// is not doing it on the frame that has to show the text: [`TextCache::prepare`] runs the same
+/// composition a band of scanlines at a time, across as many frames as it takes.
 #[must_use]
 pub fn compose_outlined(fill: &Bitmap, ring: &Bitmap, offset: usize) -> Bitmap {
     let mut composed = Bitmap::transparent(fill.width + offset * 2, fill.height + offset * 2);
-    let source_width = fill.width;
-    let source_height = fill.height;
-
-    let inked: Vec<bool> = (0..source_height)
-        .map(|row| row_holds_ink(fill, row) || row_holds_ink(ring, row))
-        .collect();
-
+    let inked = inked_rows(fill, ring);
     for y in 0..composed.height {
-        let rows: [Option<usize>; 3] = std::array::from_fn(|dy| {
-            y.checked_sub(dy * offset)
-                .filter(|row| *row < source_height && inked[*row])
-                .map(|row| row * source_width)
-        });
-        if rows.iter().all(Option::is_none) {
-            continue;
-        }
-
-        for x in 0..composed.width {
-            let columns: [Option<usize>; 3] = std::array::from_fn(|dx| {
-                x.checked_sub(dx * offset)
-                    .filter(|column| *column < source_width)
-            });
-
-            let mut premultiplied = [0.0f32; ALPHA];
-            let mut alpha = 0.0f32;
-
-            for (index, (dx, dy)) in LAYERS.iter().enumerate() {
-                let (Some(row), Some(column)) = (rows[*dy], columns[*dx]) else {
-                    continue;
-                };
-                let layer = if index + 1 == LAYERS.len() {
-                    fill
-                } else {
-                    ring
-                };
-                let start = (row + column) * 4;
-                let Some(pixel) = layer.pixels.get(start..start + 4) else {
-                    continue;
-                };
-                if pixel[ALPHA] == 0 {
-                    continue;
-                }
-                let source = f32::from(pixel[ALPHA]) / 255.0;
-                let kept = 1.0 - source;
-                for (channel, accumulated) in premultiplied.iter_mut().enumerate() {
-                    *accumulated = f32::from(pixel[channel]) * source + *accumulated * kept;
-                }
-                alpha = source + alpha * kept;
-            }
-
-            if alpha <= 0.0 {
-                continue;
-            }
-            let into = (y * composed.width + x) * 4;
-            for (channel, accumulated) in premultiplied.iter_mut().enumerate() {
-                composed.pixels[into + channel] =
-                    (*accumulated / alpha).round().clamp(0.0, 255.0) as u8;
-            }
-            composed.pixels[into + ALPHA] = (alpha * 255.0).round() as u8;
-        }
+        compose_row(fill, ring, offset, &inked, &mut composed, y);
     }
     composed
+}
+
+/// A [`compose_outlined`] in progress, composed a band of scanlines at a time.
+///
+/// Owns its sources, so it can be carried from one frame to the next. Its result is byte for byte
+/// what [`compose_outlined`] returns for the same sources, however the rows are banded.
+struct OutlineComposition {
+    fill: Bitmap,
+    ring: Bitmap,
+    offset: usize,
+    inked: Vec<bool>,
+    composed: Bitmap,
+    next_row: usize,
+}
+
+impl OutlineComposition {
+    /// Starts composing `fill` over `ring`, which must be the same size.
+    fn new(fill: Bitmap, ring: Bitmap, offset: usize) -> Self {
+        let composed = Bitmap::transparent(fill.width + offset * 2, fill.height + offset * 2);
+        let inked = inked_rows(&fill, &ring);
+        Self {
+            fill,
+            ring,
+            offset,
+            inked,
+            composed,
+            next_row: 0,
+        }
+    }
+
+    /// Composes up to `rows` more scanlines, and says whether every one is now composed.
+    fn compose_rows(&mut self, rows: usize) -> bool {
+        let end = self.next_row.saturating_add(rows).min(self.composed.height);
+        for y in self.next_row..end {
+            compose_row(
+                &self.fill,
+                &self.ring,
+                self.offset,
+                &self.inked,
+                &mut self.composed,
+                y,
+            );
+        }
+        self.next_row = end;
+        self.is_finished()
+    }
+
+    fn is_finished(&self) -> bool {
+        self.next_row >= self.composed.height
+    }
+
+    /// The composed bitmap, composing whatever rows are left first.
+    fn into_bitmap(mut self) -> Bitmap {
+        self.compose_rows(usize::MAX);
+        self.composed
+    }
 }
 
 fn bitmap_of(surface: &Surface<'_>) -> Option<Bitmap> {
@@ -299,48 +382,205 @@ impl Ink {
     }
 }
 
+/// A built texture: the texture, the glyph run's width and height, and the ring's pad on each side.
+type Built = (Texture, f32, f32, f32);
+
+/// What a texture is uploaded from once its pixels are ready.
+enum Payload {
+    /// The rendered glyph run as it came out of SDL3_ttf, with no ring.
+    Plain(Surface<'static>),
+    /// The glyph run composed over its ring.
+    Outlined(Bitmap),
+}
+
+/// Where a [`Build`] has got to. Each stage but `Compose` is one indivisible piece of work.
+enum Stage {
+    /// Nothing rendered yet.
+    Fill,
+    /// The fill is rendered; an outlined ink renders its ring next.
+    Ring(Surface<'static>),
+    /// Both are rendered; their pixels are read out next.
+    Read {
+        fill: Surface<'static>,
+        ring: Surface<'static>,
+    },
+    /// The ring is being composed, a band of scanlines at a time.
+    Compose(OutlineComposition),
+    /// The pixels are ready to upload.
+    Upload(Payload),
+    /// The text could not be drawn: it was empty, or SDL refused a step.
+    Failed,
+}
+
+/// What one [`Build::step`] left behind.
+enum Progress {
+    /// More stages to go.
+    Working,
+    /// The texture is finished.
+    Built(Built),
+    /// The text could not be drawn.
+    Failed,
+}
+
+/// One cached texture, built in stages so the work can be spread across frames.
+///
+/// **This is the only way a texture is built**, whether all at once on a cache miss or a stage a
+/// frame from [`TextCache::prepare`], so the two cannot come out different. Run to the end without
+/// a deadline it does exactly what drawing a missed string always did: render the fill, and for an
+/// outlined ink render the ring, read both out, compose them and upload the result. Whatever fails
+/// along the outlined path falls back to the plain fill with no pad, as it always has.
+struct Build {
+    text: String,
+    ink: Ink,
+    width: f32,
+    height: f32,
+    stage: Stage,
+}
+
+impl Build {
+    fn new(text: &str, ink: Ink) -> Self {
+        Self {
+            text: strip_nul(text).into_owned(),
+            ink,
+            width: 0.0,
+            height: 0.0,
+            stage: Stage::Fill,
+        }
+    }
+
+    fn offset(&self) -> usize {
+        usize::try_from(self.ink.outline_px).unwrap_or(0)
+    }
+
+    fn failed(&self) -> bool {
+        matches!(self.stage, Stage::Failed)
+    }
+
+    /// Does one stage, or for a composition as many scanlines as fit before `until`.
+    ///
+    /// With no `until` a composition runs to its end in one step.
+    fn step<T>(
+        &mut self,
+        creator: &TextureCreator<T>,
+        font: &Font<'static>,
+        until: Option<Instant>,
+    ) -> Progress {
+        let stage = std::mem::replace(&mut self.stage, Stage::Failed);
+        if let Stage::Upload(payload) = stage {
+            return match self.upload(creator, payload) {
+                Some(built) => Progress::Built(built),
+                None => Progress::Failed,
+            };
+        }
+        self.stage = stage;
+        self.prepare_pixels(font, until);
+        if self.failed() {
+            Progress::Failed
+        } else {
+            Progress::Working
+        }
+    }
+
+    /// Does one stage short of the upload, which needs no renderer: everything up to the pixels.
+    fn prepare_pixels(&mut self, font: &Font<'static>, until: Option<Instant>) {
+        let stage = std::mem::replace(&mut self.stage, Stage::Failed);
+        self.stage = match stage {
+            Stage::Fill => self.render_fill(font),
+            Stage::Ring(fill) => match font.render(&self.text).blended(self.ink.outline) {
+                Ok(ring) => Stage::Read { fill, ring },
+                Err(_) => Stage::Upload(Payload::Plain(fill)),
+            },
+            Stage::Read { fill, ring } => match (bitmap_of(&fill), bitmap_of(&ring)) {
+                (Some(fill_pixels), Some(ring_pixels))
+                    if fill_pixels.width == ring_pixels.width
+                        && fill_pixels.height == ring_pixels.height =>
+                {
+                    Stage::Compose(OutlineComposition::new(
+                        fill_pixels,
+                        ring_pixels,
+                        self.offset(),
+                    ))
+                }
+                _ => Stage::Upload(Payload::Plain(fill)),
+            },
+            Stage::Compose(mut composition) => {
+                match until {
+                    None => {
+                        composition.compose_rows(usize::MAX);
+                    }
+                    // A row at a time, asking the clock between rows: a lyric line's row is a
+                    // fraction of a millisecond even on a slow device, so the deadline is kept to
+                    // within one.
+                    Some(until) => while !composition.compose_rows(1) && Instant::now() < until {},
+                }
+                if composition.is_finished() {
+                    Stage::Upload(Payload::Outlined(composition.into_bitmap()))
+                } else {
+                    Stage::Compose(composition)
+                }
+            }
+            done @ (Stage::Upload(_) | Stage::Failed) => done,
+        };
+    }
+
+    fn render_fill(&mut self, font: &Font<'static>) -> Stage {
+        if self.text.is_empty() {
+            return Stage::Failed;
+        }
+        let Ok(fill) = font.render(&self.text).blended(self.ink.color) else {
+            return Stage::Failed;
+        };
+        self.width = fill.width() as f32;
+        self.height = fill.height() as f32;
+        if self.offset() > 0 {
+            Stage::Ring(fill)
+        } else {
+            Stage::Upload(Payload::Plain(fill))
+        }
+    }
+
+    fn upload<T>(&self, creator: &TextureCreator<T>, payload: Payload) -> Option<Built> {
+        match payload {
+            Payload::Plain(surface) => {
+                let texture = creator.create_texture_from_surface(&surface).ok()?;
+                Some((texture, self.width, self.height, 0.0))
+            }
+            Payload::Outlined(composed) => {
+                let mut pixels = composed.pixels;
+                let pitch = u32::try_from(composed.width * 4).ok()?;
+                let surface = Surface::from_data(
+                    &mut pixels,
+                    u32::try_from(composed.width).ok()?,
+                    u32::try_from(composed.height).ok()?,
+                    pitch,
+                    argb8888()?,
+                )
+                .ok()?;
+                let texture = creator.create_texture_from_surface(&surface).ok()?;
+                Some((texture, self.width, self.height, self.offset() as f32))
+            }
+        }
+    }
+
+    /// Runs every remaining stage now.
+    fn finish<T>(&mut self, creator: &TextureCreator<T>, font: &Font<'static>) -> Option<Built> {
+        loop {
+            match self.step(creator, font, None) {
+                Progress::Working => {}
+                Progress::Built(built) => return Some(built),
+                Progress::Failed => return None,
+            }
+        }
+    }
+}
+
 fn make_texture<T>(
     creator: &TextureCreator<T>,
     font: &Font<'static>,
     text: &str,
     ink: Ink,
-) -> Option<(Texture, f32, f32, f32)> {
-    let text = strip_nul(text);
-    if text.is_empty() {
-        return None;
-    }
-    let surface = font.render(&text).blended(ink.color).ok()?;
-    let width = surface.width() as f32;
-    let height = surface.height() as f32;
-
-    let offset = usize::try_from(ink.outline_px).unwrap_or(0);
-    let composed = (offset > 0)
-        .then(|| {
-            let ring = font.render(&text).blended(ink.outline).ok()?;
-            let fill = bitmap_of(&surface)?;
-            let ring = bitmap_of(&ring)?;
-            (fill.width == ring.width && fill.height == ring.height)
-                .then(|| compose_outlined(&fill, &ring, offset))
-        })
-        .flatten();
-
-    let Some(composed) = composed else {
-        let texture = creator.create_texture_from_surface(&surface).ok()?;
-        return Some((texture, width, height, 0.0));
-    };
-
-    let mut pixels = composed.pixels;
-    let pitch = u32::try_from(composed.width * 4).ok()?;
-    let surface = Surface::from_data(
-        &mut pixels,
-        u32::try_from(composed.width).ok()?,
-        u32::try_from(composed.height).ok()?,
-        pitch,
-        argb8888()?,
-    )
-    .ok()?;
-    let texture = creator.create_texture_from_surface(&surface).ok()?;
-    Some((texture, width, height, offset as f32))
+) -> Option<Built> {
+    Build::new(text, ink).finish(creator, font)
 }
 
 /// How a string should look when drawn with [`draw_text`].
@@ -475,6 +715,8 @@ pub struct TextCache<C> {
     sweep: u64,
     saw_cjk: bool,
     lookup: Key,
+    /// The one string [`TextCache::prepare`] is building ahead of need, if any.
+    building: Option<(Key, Build)>,
 }
 
 impl<C> TextCache<C> {
@@ -497,6 +739,7 @@ impl<C> TextCache<C> {
                 outline: (0, 0, 0, 0),
                 outline_px: 0,
             },
+            building: None,
         }
     }
 
@@ -529,39 +772,135 @@ impl<C> TextCache<C> {
         Some((width, height))
     }
 
-    pub(crate) fn get(
-        &mut self,
-        font: &Font<'static>,
-        text: &str,
-        ink: Ink,
-    ) -> Option<(&mut Texture, f32, f32, f32)> {
+    fn look_up(&mut self, font: &Font<'static>, text: &str, ink: Ink) {
         self.lookup.font = std::ptr::from_ref(font) as usize;
         self.lookup.color = (ink.color.r, ink.color.g, ink.color.b, ink.color.a);
         self.lookup.outline = (ink.outline.r, ink.outline.g, ink.outline.b, ink.outline.a);
         self.lookup.outline_px = ink.outline_px;
         self.lookup.text.clear();
         self.lookup.text.push_str(text);
+    }
+
+    fn insert(&mut self, key: Key, built: Built) {
+        let (texture, width, height, pad) = built;
+        let entry = Entry {
+            texture,
+            width,
+            height,
+            pad,
+            used: self.sweep,
+        };
+        self.held_px += entry.held_px();
+        self.entries.insert(key.clone(), entry);
+        self.evict_to_budget(&key);
+    }
+
+    pub(crate) fn get(
+        &mut self,
+        font: &Font<'static>,
+        text: &str,
+        ink: Ink,
+    ) -> Option<(&mut Texture, f32, f32, f32)> {
+        self.look_up(font, text, ink);
         let sweep = self.sweep;
 
         if !self.entries.contains_key(&self.lookup) {
             self.saw_cjk |= needs_cjk(text);
             let key = self.lookup.clone();
-            let (texture, width, height, pad) = make_texture(&self.creator, font, text, ink)?;
-            let entry = Entry {
-                texture,
-                width,
-                height,
-                pad,
-                used: sweep,
+            // **Needed now, so finished now.** A build [`TextCache::prepare`] started for this very
+            // string keeps the stages it has done and runs the rest; anything else is built whole.
+            let built = match self.building.take_if(|(building, _)| *building == key) {
+                Some((_, mut build)) => build.finish(&self.creator, font),
+                None => make_texture(&self.creator, font, text, ink),
             };
-            self.held_px += entry.held_px();
-            self.entries.insert(key.clone(), entry);
-            self.evict_to_budget(&key);
+            self.insert(key, built?);
         }
 
         let entry = self.entries.get_mut(&self.lookup)?;
         entry.used = sweep;
         Some((&mut entry.texture, entry.width, entry.height, entry.pad))
+    }
+
+    /// Builds what [`draw_text`] will need for `text` in `style`, a stage at a time, until `until`.
+    ///
+    /// Returns `true` once there is nothing left to do: the texture is cached, or the text cannot
+    /// be drawn. Returns `false` when time ran out first; call it again on a later frame with the
+    /// same arguments and it carries on where it stopped.
+    ///
+    /// **This is how a string known ahead of time is kept off the frame that shows it.** An outlined
+    /// string of a whole screen's width costs one long composite, which on a slow device is several
+    /// frames' worth; here the same work is cut into stages — the fill render, the ring render, the
+    /// read-back, the composite a band of scanlines at a time, and the upload — and each call does
+    /// only as many as fit. The result is the texture drawing would have built: one code path builds
+    /// both.
+    ///
+    /// **One string is built at a time.** Asking for a different one abandons the build in
+    /// progress, so a caller with several to prepare asks for them in order and stops at the first
+    /// that returns `false`. Drawing a string whose build is in progress finishes it there and then,
+    /// keeping the stages already done, so a deadline that came too soon costs no more than not
+    /// preparing at all.
+    ///
+    /// Each call does at least one stage when `until` is still ahead, and a stage is indivisible
+    /// except the composite, which stops within a scanline of `until`. So a call can overrun by
+    /// one stage, of which the longest is rendering the glyph run.
+    pub fn prepare(
+        &mut self,
+        font: &Font<'static>,
+        text: &str,
+        style: &TextStyle,
+        until: Instant,
+    ) -> bool {
+        let ink = style.ink(font.get_size().unwrap_or_default());
+        self.prepare_ink(font, text, ink, until)
+    }
+
+    /// [`TextCache::prepare`] for both textures [`draw_wiped_line`] draws: the pending one, then
+    /// the sung one.
+    ///
+    /// The sung texture is not read until the wipe starts, so it is built second.
+    pub fn prepare_wiped_line(
+        &mut self,
+        font: &Font<'static>,
+        text: &str,
+        style: &WipeStyle,
+        until: Instant,
+    ) -> bool {
+        self.prepare(font, text, &style.pending, until)
+            && self.prepare_ink(font, text, Ink::plain(style.sung), until)
+    }
+
+    fn prepare_ink(&mut self, font: &Font<'static>, text: &str, ink: Ink, until: Instant) -> bool {
+        self.look_up(font, text, ink);
+        if let Some(entry) = self.entries.get_mut(&self.lookup) {
+            entry.used = self.sweep;
+            return true;
+        }
+        if !matches!(&self.building, Some((key, _)) if *key == self.lookup) {
+            self.building = Some((self.lookup.clone(), Build::new(text, ink)));
+        }
+
+        loop {
+            let Some((_, build)) = self.building.as_mut() else {
+                return true;
+            };
+            // A string that cannot be drawn stays here, so asking again every frame is free.
+            if build.failed() {
+                return true;
+            }
+            if Instant::now() >= until {
+                return false;
+            }
+            match build.step(&self.creator, font, Some(until)) {
+                Progress::Working | Progress::Failed => {}
+                Progress::Built(built) => {
+                    if let Some((key, _)) = self.building.take() {
+                        self.saw_cjk |= needs_cjk(text);
+                        self.insert(key, built);
+                    }
+                    return true;
+                }
+            }
+        }
     }
 
     fn evict_to_budget(&mut self, keep: &Key) {
@@ -589,6 +928,8 @@ impl<C> TextCache<C> {
         }
         self.held_px = 0;
         self.saw_cjk = false;
+        // Keyed by a font address like the entries, so it goes with them.
+        self.building = None;
     }
 }
 
@@ -806,6 +1147,115 @@ mod tests {
                 compose_outlined(&fill, &ring, offset),
                 compose_reference(&fill, &ring, offset)
             );
+        }
+    }
+
+    #[test]
+    fn composing_in_bands_matches_composing_at_once() {
+        for (width, height, offset, seed) in [
+            (1, 1, 1, 7),
+            (3, 3, 1, 11),
+            (17, 9, 2, 23),
+            (32, 24, 3, 41),
+            (9, 17, 1, 97),
+            (40, 13, 4, 131),
+            (64, 30, 2, 173),
+        ] {
+            let fill = speckled(width, height, [0xEC, 0xEF, 0xF4], seed);
+            let ring = speckled(width, height, [0x08, 0x0A, 0x10], seed ^ 0xABCD);
+            let whole = compose_outlined(&fill, &ring, offset);
+            let rows = height + offset * 2;
+            // One row, bands that leave a short last band, exactly the height, and more than it.
+            for band in [1, 2, 3, 5, 7, rows, rows + 1, usize::MAX] {
+                let mut composition = OutlineComposition::new(fill.clone(), ring.clone(), offset);
+                let mut calls = 1;
+                while !composition.compose_rows(band) {
+                    calls += 1;
+                }
+                assert_eq!(
+                    calls,
+                    rows.div_ceil(band.min(rows)),
+                    "{width}x{height} by {band}"
+                );
+                assert_eq!(
+                    composition.into_bitmap(),
+                    whole,
+                    "{width}x{height} by {band}"
+                );
+            }
+            // Stopped part way, the rest is composed on the way out.
+            let mut composition = OutlineComposition::new(fill.clone(), ring.clone(), offset);
+            composition.compose_rows(rows / 2);
+            assert_eq!(composition.into_bitmap(), whole, "{width}x{height} half");
+        }
+    }
+
+    /// The pixels a build would upload, driving it one stage at a time up to the upload.
+    fn pixels_of(
+        build: &mut Build,
+        font: &Font<'static>,
+        until: Option<Instant>,
+    ) -> (Bitmap, usize) {
+        let mut stages = 0;
+        while !matches!(build.stage, Stage::Upload(_) | Stage::Failed) {
+            build.prepare_pixels(font, until);
+            stages += 1;
+        }
+        let pixels = match &build.stage {
+            Stage::Upload(Payload::Outlined(bitmap)) => bitmap.clone(),
+            Stage::Upload(Payload::Plain(surface)) => bitmap_of(surface).expect("plain pixels"),
+            _ => panic!("the build failed"),
+        };
+        (pixels, stages)
+    }
+
+    /// What a missed string built before builds were staged: kept to agree with.
+    fn pixels_at_once(font: &Font<'static>, text: &str, ink: Ink) -> Bitmap {
+        let fill = font.render(text).blended(ink.color).expect("fill");
+        let fill = bitmap_of(&fill).expect("fill pixels");
+        if ink.outline_px == 0 {
+            return fill;
+        }
+        let ring = font.render(text).blended(ink.outline).expect("ring");
+        let ring = bitmap_of(&ring).expect("ring pixels");
+        compose_outlined(
+            &fill,
+            &ring,
+            usize::try_from(ink.outline_px).expect("offset"),
+        )
+    }
+
+    /// Needs a real font, so it runs where one can be found and says so where none can.
+    #[test]
+    fn a_staged_build_makes_the_pixels_a_whole_one_does() {
+        let Some(path) = crate::font::find_font(None, None) else {
+            eprintln!("no font on this machine: skipped");
+            return;
+        };
+        let ttf = sdl3::ttf::init().expect("SDL3_ttf");
+        let font = crate::font::open_font(&ttf, &path, 72.0).expect("font");
+        let text = "Somewhere over the rainbow";
+        let outlined = TextStyle::outlined(
+            Color::RGB(0xEC, 0xEF, 0xF4),
+            Color::RGB(0x08, 0x0A, 0x10),
+            0.06,
+            Align::Left,
+        )
+        .ink(72.0);
+        assert!(outlined.outline_px > 1);
+
+        for ink in [outlined, Ink::plain(Color::RGB(0xFF, 0xC8, 0x3C))] {
+            let reference = pixels_at_once(&font, text, ink);
+            let (whole, _) = pixels_of(&mut Build::new(text, ink), &font, None);
+            // A deadline already behind it: one scanline per composite step.
+            let (banded, stages) =
+                pixels_of(&mut Build::new(text, ink), &font, Some(Instant::now()));
+            assert_eq!(whole, reference);
+            assert_eq!(banded, reference);
+            if ink.outline_px > 0 {
+                // Fill, ring and read-back, then a step per scanline.
+                assert_eq!(stages, 3 + reference.height);
+            }
         }
     }
 
