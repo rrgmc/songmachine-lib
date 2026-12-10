@@ -178,18 +178,22 @@ deleting `km-folders`, `km-webshell`, and `km-package-builder/static/`).
 
 ### 6. Song: last, and needing a design of its own
 
-The lyric clean-ups (`redact`, `spacing`, `notices`, `recase`, `annotations`), the encoding
-decoder, the lyrics suitability, the fixes and the package container can only be shared once the
-two products agree on **one time base** (ticks with a tempo map, or microseconds) and **one
-`LyricLine`**. That is the largest move and the most valuable. Write its own plan here before any
-code moves.
+Done (`v0.6.0`, design in [`song.md`](song.md)): all four crates landed in `crates/song/` using
+`u64` microseconds as the shared time base, and both applications switched — PianoMachine
+(PR #123, switching `pm-pkg`, `pm-song`, and `pm-suitability`, deleting `container.rs` and
+`pm-song/src/lyrics/*`, and updating `from-karaokemachine.md`) and KaraokeMachine (PR #288,
+switching `km-kmpkg`, `km-fixes`, `km-song`'s `encoding`, `redact`, `spacing`, and `text::fold`,
+and `km-suitability`'s `melody`, deleting `linked.rs` and the duplicated `km-fixes` modules).
+Migrating KaraokeMachine's remaining tick-based `LyricTimeline` (`km-display`, `sync.rs`,
+`.kmpkg` serde shim) onto `sm_lyrics::LyricTimeline` in microseconds is tracked as a follow-up in
+[`song.md`](song.md#finishing-milestone-6).
 
 | Crate | From | Notes |
 |---|---|---|
-| `sm-lyrics` | `km-song`'s karaoke, timeline, encoding, redact and spacing; `pm-song`'s `lyrics/` | Each product's own clean-up choices become options. KaraokeMachine's `ANALYSIS_REVISION` then covers both. |
-| `sm-fixes` | `km-fixes`, `pm-song/src/fixes.rs` | The same JSON. The recenter wait becomes a parameter. |
-| `sm-pkg` | `km-kmpkg`'s and `pm-pkg`'s `container.rs` | The container only. The magic number and the manifest belong to each product. Linked entries are a feature PianoMachine leaves off. |
-| `sm-melody` | `km-suitability`'s and `pm-suitability`'s `melody.rs`, `channel.rs` and the melody thresholds | Melody detection and the per-channel measures. Each product's suitability rules stay in its own crate, named *suitability*, never *score*. |
+| [x] `sm-lyrics` | `km-song`'s karaoke, timeline, encoding, redact and spacing; `pm-song`'s `lyrics/` | Microsecond `LyricTimeline`, clean-up modules, MIDI extraction, and shared `lyrics` + `sync` suitability rubric. |
+| [x] `sm-fixes` | `km-fixes`, `pm-song/src/fixes.rs` | Wire-compatible JSON (`recentre_bend`), `ChannelFixes`, GM1 program names, and time-base-agnostic detectors with `wait_gap` parameter. |
+| [x] `sm-pkg` | `km-kmpkg`'s and `pm-pkg`'s `container.rs`, `linked.rs`, and naming helpers | Parameterized `Format`, bundled/linked container, linked path validation, and `file_stem`/`name_slug`/`is_safe_name`. |
+| [x] `sm-melody` | `km-suitability`'s and `pm-suitability`'s `melody.rs`, `channel.rs` and the melody thresholds | Melody detection and per-channel note/event measurement in milliseconds. |
 
 ## Stays in the applications
 
