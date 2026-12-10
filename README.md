@@ -8,11 +8,9 @@ The Rust crates shared by three applications that play music through a SoundFont
 | [PianoMachine](https://github.com/rrgmc/pianomachine) | Learn to play songs from MIDI and KAR files, on any instrument |
 | [TickTapDrum](https://github.com/rrgmc/ticktapdrum) | Drum beats made by tapping boxes in a grid |
 
-Today each of them holds copies of the others' code. This repository is where those copies end
-up, once, under one set of names.
-
-**Nothing has moved in yet.** [`docs/plans/crate-layout.md`](docs/plans/crate-layout.md) says how
-the crates are named and layered, and in which order the code arrives, starting with PianoMachine's.
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for how the workspace is laid out and layered,
+and [`docs/decisions/repository.md`](docs/decisions/repository.md) for the naming, inclusion, and
+versioning rules.
 
 ## What is in it
 

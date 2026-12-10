@@ -11,7 +11,7 @@ coding agent; `CLAUDE.md` only imports it, so edit this file. Machine-local fact
 |---|---|
 | [`docs/decisions/repository.md`](docs/decisions/repository.md) | Why something is the way it is: naming, inclusion, layering, versioning and workflow rules |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | How the workspace is laid out, layered and built |
-| [`docs/plans/crate-layout.md`](docs/plans/crate-layout.md) | What moves in from the three applications, in which order, and current progress |
+| [`docs/plans/README.md`](docs/plans/README.md) | Active plans, if any |
 | [`README.md`](README.md) | The front page |
 
 ## Commands
