@@ -1,10 +1,9 @@
-# Custom (listed in .github/personal-rules.yml): a library has no release files to build, so this
-# is the personal-rules release template without its build job.
+# Managed by personal-rules (v0.13.0); /personal-rules:check compares it with the template.
 name: Release
 
-# Pushing a tag vX.Y.Z (or vX.Y.Z-rc.N, a prerelease) checks that Cargo.toml holds that version,
-# runs the full CI on the tag and publishes the GitHub release, with the version's CHANGELOG.md
-# section as its notes. To redo a failed run, re-run its failed jobs.
+# Pushing a tag vX.Y.Z (or vX.Y.Z-rc.N, a prerelease) checks it and publishes the GitHub release of
+# a library: the changelog section as notes, no files (users build from the tag). To redo a failed
+# run, re-run its failed jobs.
 run-name: Release ${{ github.ref_name }}
 
 on:
@@ -20,20 +19,22 @@ concurrency:
 
 jobs:
   check:
-    uses: RangelReale/personal-ai-rules/.github/workflows/release-check.yml@v0.11.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/release-check.yml@v0.13.0
     with:
       version-files: Cargo.toml
 
-  # Every platform must pass CI before the release is published.
+  # Every platform and component must pass CI before the release is published.
   ci:
     needs: check
     uses: ./.github/workflows/ci.yml
+
+  # Component release jobs (see release-component-*.yml) go here; add each to publish's needs.
 
   publish:
     needs: [check, ci]
     permissions:
       contents: write
-    uses: RangelReale/personal-ai-rules/.github/workflows/release-publish.yml@v0.11.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/release-publish.yml@v0.13.0
     with:
       tag: ${{ needs.check.outputs.tag }}
       version: ${{ needs.check.outputs.version }}
