@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-11
+
+### Changed
+
+- Every version has a GitHub release page, with its changelog section as the notes. The code is the same as 0.7.1.
+
 ## [0.7.1] - 2026-12-10
 
 ### Fixed
