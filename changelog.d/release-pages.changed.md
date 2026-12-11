@@ -1,1 +1,0 @@
-- Every version has a GitHub release page, with its changelog section as the notes. The code is the same as 0.7.1.
