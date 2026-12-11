@@ -8,4 +8,5 @@ Every change that people who use the project would notice adds one file here, ne
   sections).
 - Content: one or more bullets, written for people who use the project:
   `- Folders can be pinned to the top of a section.`
-- A pull request without a user-visible change gets the label `no-changelog` instead.
+- A change that people who use the project would not notice (CI, tooling, a refactor) adds no
+  fragment. CI never fails for a missing fragment.
