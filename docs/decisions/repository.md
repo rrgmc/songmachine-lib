@@ -71,6 +71,11 @@ published to crates.io.
   branch, so a release tag of an application always rebuilds the same code.
 - **One version for the whole workspace**, kept in `[workspace.package] version`, tagged `vX.Y.Z`,
   and recorded in `CHANGELOG.md` through `changelog.d/` fragments.
+- **Every version has a GitHub release page** (2026-12-11), so what each tag holds can be read
+  without the repository. Pushing the tag runs `.github/workflows/release.yml`: it checks the
+  version in `Cargo.toml`, runs the full CI on the tag and publishes the release with the
+  version's `CHANGELOG.md` section as its notes. There are no release files: applications build
+  from the tag.
 - **Working on this repository and an application together** uses a
   `[patch."https://github.com/rrgmc/songmachine-lib"]` pointing at a local path in an untracked
   cargo config file above the checkouts, never in a tracked file.
