@@ -42,6 +42,10 @@ fn distance(bend: u16) -> u16 {
 struct ChannelState {
     bend: u16,
     last_bend_time: Option<u64>,
+    /// The bend that sounded before the timestamp of `last_bend_time`.
+    sounded: u16,
+    /// Whether the bends at `last_bend_time` continue the gesture before them.
+    continues: bool,
     peak: u16,
     ended_return: bool,
     rpn: (u8, u8),
@@ -56,6 +60,8 @@ impl Default for ChannelState {
         Self {
             bend: BEND_CENTER,
             last_bend_time: None,
+            sounded: BEND_CENTER,
+            continues: false,
             peak: 0,
             ended_return: false,
             rpn: (0x7F, 0x7F),
@@ -121,16 +127,23 @@ pub fn stranded(
         };
         match event.kind {
             FixEventKind::PitchBend { value } => {
-                let continues = state
-                    .last_bend_time
-                    .is_some_and(|time| event.time.saturating_sub(time) <= wait_gap);
-                state.peak = if continues {
-                    state.peak.max(distance(state.bend))
-                } else {
-                    0
-                };
-                state.ended_return = continues
-                    && distance(value) < distance(state.bend)
+                // Bends sharing a timestamp have no order anybody hears: only the last one sounds,
+                // and a file written on a coarse grid can hold a whole return in one, shuffled. So
+                // a bend at the timestamp of the one before it takes that one's place, measured
+                // against what sounded before the timestamp.
+                if state.last_bend_time != Some(event.time) {
+                    state.continues = state
+                        .last_bend_time
+                        .is_some_and(|time| event.time.saturating_sub(time) <= wait_gap);
+                    state.peak = if state.continues {
+                        state.peak.max(distance(state.bend))
+                    } else {
+                        0
+                    };
+                    state.sounded = state.bend;
+                }
+                state.ended_return = state.continues
+                    && distance(value) < distance(state.sounded)
                     && distance(value).saturating_mul(2) <= state.peak;
                 state.bend = value;
                 state.last_bend_time = Some(event.time);
@@ -245,5 +258,64 @@ mod tests {
             detect(&events, 1 << 9, beat),
             vec![Fix::RecenterBend { channel: 4 }]
         );
+    }
+
+    fn bends(channel: u8, steps: &[(u64, i32)]) -> Vec<FixEvent> {
+        steps
+            .iter()
+            .map(|&(time, offset)| FixEvent {
+                time,
+                channel,
+                kind: FixEventKind::PitchBend {
+                    value: u16::try_from(i32::from(BEND_CENTER) + offset).unwrap(),
+                },
+            })
+            .collect()
+    }
+
+    fn notes(channel: u8, times: &[u64]) -> Vec<FixEvent> {
+        times
+            .iter()
+            .map(|&time| FixEvent {
+                time,
+                channel,
+                kind: FixEventKind::NoteOn { velocity: 100 },
+            })
+            .collect()
+    }
+
+    #[test]
+    fn bends_sharing_a_timestamp_are_one_step_whatever_their_order() {
+        let beat = 480_u64;
+        // A return written on a coarse grid: up to full, then the way back shuffled into one
+        // timestamp, ending a quarter of the way up (about 44 cents sharp).
+        let mut events = bends(
+            2,
+            &[
+                (0, 2144),
+                (10, 8191),
+                (20, 7072),
+                (30, 5536),
+                (40, 3520),
+                (40, 576),
+                (40, 0),
+                (40, 1792),
+            ],
+        );
+        events.extend(notes(2, &[40 + beat, 40 + beat * 2]));
+        assert_eq!(
+            detect(&events, 1 << 9, beat),
+            vec![Fix::RecenterBend { channel: 2 }]
+        );
+    }
+
+    #[test]
+    fn a_held_bend_reached_in_one_timestamp_is_not_a_return() {
+        let beat = 480_u64;
+        // Down from a full bend to half, then up to full again inside one timestamp: what sounds
+        // is a bend held at full, which is deliberate.
+        let mut events = bends(5, &[(0, 8191), (10, 4096), (20, 1024), (20, 8191)]);
+        events.extend(notes(5, &[20 + beat, 20 + beat * 2]));
+        assert_eq!(detect(&events, 1 << 9, beat), vec![]);
     }
 }
