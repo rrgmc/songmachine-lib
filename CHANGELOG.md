@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-13
+
+### Added
+
+- `sm-ui`: add `TextInput`, `TextInputHost`, and `Kind::TextField` (`Layer::text_field`) for single-line editable text input with caret blink timing, UTF-8 cursor movement, word editing, and `SDL_StartTextInput` lifecycle synchronization.
+- `sm-ui`: add `ScrollState` and `ScrollView` for clipped scrollable viewports with wheel and touch-drag scrolling, draggable scrollbar thumb, and D-pad focus auto-scrolling.
+- `sm-ui`: add `Kind::Slider` (`Layer::slider`, `Layer::slider_with_range`, `slider_value_at`, `slider_step`) for horizontal seek bars and sliders with optional range highlights and D-pad stepping.
+- `sm-ui`: add `Tooltip` and `TooltipDelay` for hover/focus key-hint callouts, `PopupPicker` / `PopupItem` for anchored scrollable dropdown pickers with pointer, touch, and D-pad support, and `Glyph::Check`.
+
 ## [0.7.3] - 2026-12-13
 
 ### Fixed
