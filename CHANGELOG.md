@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-13
+
+### Added
+
+- `sm-text` and `sm-ui`: add `Text::load` and `*_cached` drawing methods (`Layer::draw_cached`, `ScrollView::draw_cached`, `PopupPicker::draw_cached`, `Tooltip::draw_cached`, `draw_label_cached`) plus generic `Canvas<T: RenderTarget>` support on `Shapes::draw` and `outline_rect`, so widgets render onto off-screen software surfaces as well as windows.
+
 ## [0.8.0] - 2026-12-13
 
 ### Added
