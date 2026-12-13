@@ -34,6 +34,8 @@ pub enum Glyph {
     Collapse,
     /// A cross: close.
     Cross,
+    /// A checkmark: selected option.
+    Check,
     /// A minus sign.
     Minus,
     /// A plus sign.
@@ -168,6 +170,9 @@ impl Picture for Glyph {
             Self::Cross => {
                 pen.stroke(&[p(6.0, 6.0), p(18.0, 18.0)], false, w, color);
                 pen.stroke(&[p(18.0, 6.0), p(6.0, 18.0)], false, w, color);
+            }
+            Self::Check => {
+                pen.stroke(&[p(4.5, 12.5), p(9.5, 17.5), p(19.5, 6.5)], false, w, color);
             }
             Self::Minus => pen.stroke(&[p(6.0, 12.0), p(18.0, 12.0)], false, w, color),
             Self::Plus => {
@@ -412,6 +417,7 @@ mod tests {
         let r = FRect::new(0.0, 0.0, 24.0, 24.0);
         for glyph in [
             Glyph::ChevronLeft,
+            Glyph::Check,
             Glyph::Star,
             Glyph::StarFilled,
             Glyph::Bolt,

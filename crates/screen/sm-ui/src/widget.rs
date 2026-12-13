@@ -11,7 +11,9 @@ use sm_text::Text;
 
 use crate::color::Rgb;
 use crate::glyph::{Glyph, Picture};
+use crate::scroll::{frect_to_clip, intersect_clip};
 use crate::shapes::{Shapes, fcolor};
+use crate::text_input::TextInput;
 
 /// How the user interacts with the screen, determining minimum target sizes and spacing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -326,6 +328,35 @@ pub enum Kind<P = Glyph> {
         /// Hue in `0.0..360.0`.
         hue: f32,
     },
+    /// A single-line editable text field with optional leading picture, placeholder, and caret.
+    TextField {
+        /// Current text contents.
+        text: String,
+        /// Dim placeholder shown when `text` is empty.
+        placeholder: String,
+        /// Cursor byte offset inside `text` (on a UTF-8 char boundary).
+        cursor: usize,
+        /// Whether the caret is drawn this frame.
+        caret_visible: bool,
+        /// Whether the field is actively accepting text input.
+        active: bool,
+        /// Optional leading picture (such as [`Glyph::Magnifier`]).
+        leading: Option<P>,
+        /// Text size used inside the field.
+        size: Size,
+        /// Extra right padding reserved for an overlaid clear button, in pixels.
+        trailing_pad: f32,
+    },
+    /// A horizontal slider / seek bar with a track, progress fill, optional highlighted range, and
+    /// draggable handle.
+    Slider {
+        /// Current normalized value in `0.0..=1.0`.
+        value: f32,
+        /// Optional highlighted range `(start, end)` in `0.0..=1.0` (such as an A–B loop).
+        range: Option<(f32, f32)>,
+        /// Whether the handle is currently being dragged.
+        dragging: bool,
+    },
 }
 
 /// One widget: bounds, visual kind, and optional hit payload.
@@ -421,6 +452,32 @@ pub fn stepper_width(scale: Scale, text: &Text, value: &str) -> f32 {
     stepper_side(scale) * 2.0 + value_w + scale.pt(6.0) * 2.0
 }
 
+/// Maps a pointer `x` coordinate inside a slider's `rect` to a normalized value in `0.0..=1.0`.
+#[must_use]
+pub fn slider_value_at(rect: FRect, x: f32) -> f32 {
+    if rect.w <= 0.0 || !x.is_finite() {
+        return 0.0;
+    }
+    ((x - rect.x) / rect.w).clamp(0.0, 1.0)
+}
+
+/// Steps a slider `value` (`0.0..=1.0`) by `step` on [`Direction::Left`] or [`Direction::Right`],
+/// returning `None` for vertical directions.
+#[must_use]
+pub fn slider_step(value: f32, direction: Direction, step: f32) -> Option<f32> {
+    let step = if step.is_finite() { step.abs() } else { 0.0 };
+    let v = if value.is_finite() {
+        value.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    match direction {
+        Direction::Left => Some((v - step).clamp(0.0, 1.0)),
+        Direction::Right => Some((v + step).clamp(0.0, 1.0)),
+        Direction::Up | Direction::Down => None,
+    }
+}
+
 impl<H: Copy, P: Picture> Layer<H, P> {
     /// Creates an empty layer at `scale` using `theme`.
     #[must_use]
@@ -483,6 +540,92 @@ impl<H: Copy, P: Picture> Layer<H, P> {
     /// Adds a rounded fill.
     pub fn fill(&mut self, rect: FRect, color: Rgb, radius: f32) {
         self.push(rect, Kind::Fill { color, radius }, None);
+    }
+
+    /// Adds a single-line editable text field backed by `input` with `placeholder`, optional
+    /// `leading` picture, text `size`, and optional `clear_hit` (which adds a trailing clear
+    /// button while non-empty). Returns the inner text area rectangle (for click-to-caret
+    /// positioning with [`TextInput::set_cursor_at_x`]).
+    #[allow(clippy::too_many_arguments)]
+    pub fn text_field(
+        &mut self,
+        rect: FRect,
+        input: &TextInput,
+        placeholder: &str,
+        leading: Option<P>,
+        size: Size,
+        hit: H,
+        clear_hit: Option<H>,
+    ) -> FRect {
+        let s = self.scale;
+        let show_clear = clear_hit.is_some() && !input.is_empty();
+        let clear_side = rect.h.min(s.target());
+        let trailing_pad = if show_clear {
+            clear_side + s.pt(4.0)
+        } else {
+            0.0
+        };
+        self.push(
+            rect,
+            Kind::TextField {
+                text: input.text().to_owned(),
+                placeholder: placeholder.to_owned(),
+                cursor: input.cursor(),
+                caret_visible: input.caret_visible(),
+                active: input.is_active(),
+                leading,
+                size,
+                trailing_pad,
+            },
+            Some(hit),
+        );
+        if let Some(clear) = clear_hit.filter(|_| show_clear) {
+            let inset = (rect.h - clear_side) / 2.0;
+            let clear_rect = FRect::new(
+                rect.x + rect.w - clear_side - s.pt(2.0),
+                rect.y + inset,
+                clear_side,
+                clear_side,
+            );
+            self.button(
+                clear_rect,
+                ("", Some(Glyph::Cross.into())),
+                Style::Plain,
+                false,
+                clear,
+            );
+        }
+        text_field_inner_rect(rect, s, leading.is_some(), trailing_pad)
+    }
+
+    /// Adds a horizontal slider / seek bar in `rect` at normalized `value` (`0.0..=1.0`).
+    pub fn slider(&mut self, rect: FRect, value: f32, dragging: bool, hit: H) {
+        self.slider_with_range(rect, value, None, dragging, hit);
+    }
+
+    /// Adds a horizontal slider / seek bar in `rect` with an optional highlighted `range`
+    /// `(start, end)` in `0.0..=1.0` (such as an A–B loop).
+    pub fn slider_with_range(
+        &mut self,
+        rect: FRect,
+        value: f32,
+        range: Option<(f32, f32)>,
+        dragging: bool,
+        hit: H,
+    ) {
+        self.push(
+            rect,
+            Kind::Slider {
+                value: if value.is_finite() {
+                    value.clamp(0.0, 1.0)
+                } else {
+                    0.0
+                },
+                range,
+                dragging,
+            },
+            Some(hit),
+        );
     }
 
     /// Adds an on/off switch at the right of `row`, vertically centered.
@@ -790,12 +933,29 @@ struct Words<'a> {
     room: FRect,
     color: Rgb,
     align: Align,
+    scroll_x: f32,
+    clip: Option<FRect>,
 }
 
 fn draw_words(canvas: &mut WindowCanvas, words: &mut Vec<Words<'_>>) -> Result<(), sdl3::Error> {
-    let drawn = words
-        .iter()
-        .try_for_each(|w| draw_label(canvas, w.font, w.words, w.room, w.color, w.align));
+    let drawn = words.iter().try_for_each(|w| {
+        if let Some(clip) = w.clip {
+            let previous = canvas.clip_rect();
+            canvas.set_clip_rect(intersect_clip(previous, frect_to_clip(clip)));
+            let y = w.room.y + (w.room.h - w.font.line_height()) / 2.0;
+            let res = w.font.draw(
+                canvas,
+                w.words,
+                w.room.x - w.scroll_x,
+                y,
+                Color::RGB(w.color.0, w.color.1, w.color.2),
+            );
+            canvas.set_clip_rect(previous);
+            res
+        } else {
+            draw_label(canvas, w.font, w.words, w.room, w.color, w.align)
+        }
+    });
     words.clear();
     drawn
 }
@@ -845,6 +1005,8 @@ fn widget_shapes<'a, H, P: Picture>(
                 room: r,
                 color: *color,
                 align: *align,
+                scroll_x: 0.0,
+                clip: None,
             });
         }
         Kind::Picture { glyph, color } => {
@@ -925,8 +1087,189 @@ fn widget_shapes<'a, H, P: Picture>(
                 pen.rounded_outline(r, scale.pt(2.0), focus_ring_width(scale), theme.focus);
             }
         }
+        Kind::TextField {
+            text: value,
+            placeholder,
+            cursor,
+            caret_visible,
+            active,
+            leading,
+            size,
+            trailing_pad,
+        } => {
+            return text_field_shapes(
+                pen,
+                text,
+                scale,
+                theme,
+                r,
+                (value, placeholder, *cursor, *caret_visible, *active),
+                (*leading, *size, *trailing_pad),
+                (hover, focused),
+            );
+        }
+        Kind::Slider {
+            value,
+            range,
+            dragging,
+        } => {
+            slider_shapes(
+                pen,
+                scale,
+                theme,
+                r,
+                (*value, *range, *dragging),
+                (hover, focused),
+            );
+        }
     }
     None
+}
+
+fn text_field_inner_rect(r: FRect, scale: Scale, has_leading: bool, trailing_pad: f32) -> FRect {
+    let pad = scale.pt(10.0);
+    let left_extra = if has_leading {
+        glyph_side(scale) + scale.pt(8.0)
+    } else {
+        0.0
+    };
+    let x = r.x + pad + left_extra;
+    let right = (r.x + r.w - pad - trailing_pad).max(x);
+    FRect::new(x, r.y, right - x, r.h)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn text_field_shapes<'a, P: Picture>(
+    pen: &mut Shapes,
+    text: &'a Text,
+    scale: Scale,
+    theme: Theme,
+    r: FRect,
+    (value, placeholder, cursor, caret_visible, active): (&'a str, &'a str, usize, bool, bool),
+    (leading, size, trailing_pad): (Option<P>, Size, f32),
+    (hover, focused): (bool, bool),
+) -> Option<Words<'a>> {
+    let radius = scale.pt(10.0).min(r.h / 2.0);
+    pen.rounded(r, radius, theme.raised);
+    if focused {
+        pen.rounded_outline(r, radius, focus_ring_width(scale), theme.focus);
+    } else if active {
+        pen.rounded_outline(r, radius, scale.pt(1.5), theme.accent);
+    } else {
+        let edge = if hover { theme.dim } else { theme.line };
+        pen.rounded_outline(r, radius, scale.pt(1.0), edge);
+    }
+
+    let pad = scale.pt(10.0);
+    if let Some(glyph) = leading {
+        let side = glyph_side(scale).min(r.h * 0.65);
+        let glyph_rect = FRect::new(r.x + pad, r.y + (r.h - side) / 2.0, side, side);
+        glyph.draw(pen, glyph_rect, if active { theme.ink } else { theme.dim });
+    }
+
+    let inner = text_field_inner_rect(r, scale, leading.is_some(), trailing_pad);
+    let font = size.of(text);
+    let caret_w = scale.pt(2.0).max(1.0);
+    let caret_h = font.line_height().min((r.h - scale.pt(6.0)).max(1.0));
+    let caret_y = r.y + (r.h - caret_h) / 2.0;
+
+    let clamped_cursor = if cursor <= value.len() && value.is_char_boundary(cursor) {
+        cursor
+    } else {
+        value.len()
+    };
+    let caret_px = font.width(&value[..clamped_cursor]);
+    let scroll_x = if inner.w > caret_w && caret_px > inner.w - caret_w {
+        caret_px - (inner.w - caret_w)
+    } else {
+        0.0
+    };
+
+    if caret_visible && inner.w > 0.0 {
+        let cx = (inner.x + caret_px - scroll_x)
+            .clamp(inner.x, (inner.x + inner.w - caret_w).max(inner.x));
+        pen.rect(FRect::new(cx, caret_y, caret_w, caret_h), theme.accent);
+    }
+
+    if value.is_empty() {
+        (!placeholder.is_empty()).then_some(Words {
+            font,
+            words: placeholder,
+            room: inner,
+            color: theme.dim,
+            align: Align::Left,
+            scroll_x: 0.0,
+            clip: None,
+        })
+    } else {
+        Some(Words {
+            font,
+            words: value,
+            room: inner,
+            color: theme.ink,
+            align: Align::Left,
+            scroll_x,
+            clip: Some(inner),
+        })
+    }
+}
+
+fn slider_shapes(
+    pen: &mut Shapes,
+    scale: Scale,
+    theme: Theme,
+    r: FRect,
+    (value, range, dragging): (f32, Option<(f32, f32)>, bool),
+    (hover, focused): (bool, bool),
+) {
+    let mid_y = r.y + r.h / 2.0;
+    let track_h = scale.pt(match scale.mode {
+        Mode::Mouse | Mode::Touch => 4.0,
+        Mode::Tv => 6.0,
+    });
+    let track = FRect::new(r.x, mid_y - track_h / 2.0, r.w, track_h);
+    pen.rounded(track, track_h / 2.0, theme.line);
+
+    if let Some((a, b)) = range {
+        let lo = a.min(b).clamp(0.0, 1.0);
+        let hi = a.max(b).clamp(0.0, 1.0);
+        let band_h = scale.pt(12.0).min(r.h);
+        let x0 = r.x + lo * r.w;
+        let x1 = (r.x + hi * r.w).max(x0 + scale.pt(2.0));
+        let band = FRect::new(x0, mid_y - band_h / 2.0, (x1 - x0).min(r.w), band_h);
+        let fill = crate::color::mix(theme.accent, theme.panel, 0.72);
+        let edge = crate::color::mix(theme.accent, theme.panel, 0.35);
+        pen.rounded(band, scale.pt(3.0), fill);
+        pen.rounded_outline(band, scale.pt(3.0), scale.pt(1.0), edge);
+    }
+
+    let val = value.clamp(0.0, 1.0);
+    let knob_x = r.x + val * r.w;
+    if knob_x > track.x {
+        pen.rounded(
+            FRect::new(track.x, track.y, knob_x - track.x, track.h),
+            track_h / 2.0,
+            theme.accent,
+        );
+    }
+
+    let base_r = scale.pt(match scale.mode {
+        Mode::Mouse => 7.0,
+        Mode::Touch => 9.0,
+        Mode::Tv => 11.0,
+    });
+    let lit = hover || focused || dragging;
+    let knob_r = if lit { base_r + scale.pt(1.5) } else { base_r };
+    let knob_color = if dragging || focused {
+        theme.accent
+    } else {
+        theme.ink
+    };
+    pen.circle((knob_x, mid_y), knob_r, knob_color);
+
+    if focused {
+        pen.rounded_outline(r, scale.pt(6.0), focus_ring_width(scale), theme.focus);
+    }
 }
 
 fn draw_color_field(
@@ -1116,6 +1459,8 @@ fn button_shapes<'a, P: Picture>(
         room: FRect::new(x, r.y, (face.x + face.w - pad - x).max(0.0), r.h),
         color: ink,
         align: Align::Left,
+        scroll_x: 0.0,
+        clip: None,
     })
 }
 
@@ -1664,5 +2009,62 @@ mod tests {
         let cut = fit(&text, "Electric Guitar (clean)", 10.0 * w);
         assert!(text.width(&cut) <= 10.0 * w, "{cut:?}");
         assert!(cut.ends_with("..."), "{cut:?}");
+    }
+
+    #[test]
+    fn text_field_lays_out_with_optional_clear_button() {
+        let mut input = TextInput::new();
+        let rect = FRect::new(20.0, 20.0, 300.0, 36.0);
+
+        let mut layer: Layer<Hit> = Layer::new(Scale::mouse(1.0), Theme::DARK);
+        let inner_empty = layer.text_field(
+            rect,
+            &input,
+            "Search songs",
+            Some(Glyph::Magnifier),
+            Size::Small,
+            Hit::A,
+            Some(Hit::B),
+        );
+        assert_eq!(layer.pressable_count(), 1);
+        assert_eq!(layer.hit(300.0, 35.0), Some(Hit::A));
+
+        input.insert("queen");
+        input.activate();
+        let mut layer: Layer<Hit> = Layer::new(Scale::mouse(1.0), Theme::DARK);
+        let inner_filled = layer.text_field(
+            rect,
+            &input,
+            "Search songs",
+            Some(Glyph::Magnifier),
+            Size::Small,
+            Hit::A,
+            Some(Hit::B),
+        );
+        assert_eq!(layer.pressable_count(), 2);
+        assert!(inner_filled.w < inner_empty.w);
+        assert_eq!(layer.hit(100.0, 35.0), Some(Hit::A));
+        assert_eq!(layer.hit(305.0, 35.0), Some(Hit::B));
+    }
+
+    #[test]
+    fn slider_maps_pointer_and_steps_with_dpad() {
+        let r = FRect::new(100.0, 50.0, 200.0, 30.0);
+        assert_eq!(slider_value_at(r, 50.0), 0.0);
+        assert!((slider_value_at(r, 200.0) - 0.5).abs() < 0.001);
+        assert_eq!(slider_value_at(r, 400.0), 1.0);
+
+        assert_eq!(slider_step(0.5, Direction::Left, 0.1), Some(0.4));
+        assert_eq!(slider_step(0.5, Direction::Right, 0.1), Some(0.6));
+        assert_eq!(slider_step(0.05, Direction::Left, 0.1), Some(0.0));
+        assert_eq!(slider_step(0.95, Direction::Right, 0.1), Some(1.0));
+        assert_eq!(slider_step(0.5, Direction::Up, 0.1), None);
+        assert_eq!(slider_step(0.5, Direction::Down, 0.1), None);
+
+        let mut layer: Layer<Hit> = Layer::new(Scale::mouse(1.0), Theme::DARK);
+        layer.slider_with_range(r, 0.4, Some((0.2, 0.7)), false, Hit::A);
+        assert_eq!(layer.hit(150.0, 65.0), Some(Hit::A));
+        assert!(layer.move_focus(Direction::Down));
+        assert_eq!(layer.activate(), Some(Hit::A));
     }
 }
