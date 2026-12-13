@@ -5,8 +5,8 @@
 //! view.
 
 use sdl3::rect::Rect;
-use sdl3::render::{ClippingRect, FRect, WindowCanvas};
-use sm_text::Text;
+use sdl3::render::{Canvas, ClippingRect, FRect, RenderTarget, WindowCanvas};
+use sm_text::{Text, TextCache};
 
 use crate::glyph::{Glyph, Picture};
 use crate::shapes::Shapes;
@@ -416,13 +416,40 @@ impl<H: Copy, P: Picture> ScrollView<H, P> {
         pointer: Option<(f32, f32)>,
         dragging_thumb: bool,
     ) -> Result<(), sdl3::Error> {
+        self.draw_with(canvas, pointer, dragging_thumb, |canvas, p| {
+            self.content.draw(canvas, text, p)
+        })
+    }
+
+    /// Draws the clipped content layer and scrollbar onto any render target using a caller-owned
+    /// [`TextCache`].
+    pub fn draw_cached<T: RenderTarget, C>(
+        &self,
+        canvas: &mut Canvas<T>,
+        cache: &mut TextCache<C>,
+        text: &Text,
+        pointer: Option<(f32, f32)>,
+        dragging_thumb: bool,
+    ) -> Result<(), sdl3::Error> {
+        self.draw_with(canvas, pointer, dragging_thumb, |canvas, p| {
+            self.content.draw_cached(canvas, cache, text, p)
+        })
+    }
+
+    fn draw_with<T: RenderTarget>(
+        &self,
+        canvas: &mut Canvas<T>,
+        pointer: Option<(f32, f32)>,
+        dragging_thumb: bool,
+        draw_content: impl FnOnce(&mut Canvas<T>, Option<(f32, f32)>) -> Result<(), sdl3::Error>,
+    ) -> Result<(), sdl3::Error> {
         let previous = canvas.clip_rect();
         let clip = intersect_clip(previous, frect_to_clip(self.viewport));
         canvas.set_clip_rect(clip);
         let content_pointer = pointer.filter(|&(x, y)| {
             inside(self.viewport, x, y) && !(self.thumb.is_some() && inside(self.gutter, x, y))
         });
-        let drawn = self.content.draw(canvas, text, content_pointer);
+        let drawn = draw_content(canvas, content_pointer);
         canvas.set_clip_rect(previous);
         drawn?;
 

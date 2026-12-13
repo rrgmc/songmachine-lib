@@ -6,14 +6,15 @@ use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
 use sdl3::pixels::Color;
-use sdl3::render::{FRect, WindowCanvas};
-use sdl3::ttf::Font;
+use sdl3::render::{Canvas, FRect, RenderTarget, WindowCanvas};
+use sdl3::ttf::{Font, Sdl3TtfContext};
 use sdl3::video::WindowContext;
 
 use crate::cache::{Ink, TextCache};
 use crate::debug_font::draw_debug_text_scaled;
 use crate::font::{
-    MAX_FALLBACKS, attach_fallbacks, disable_kerning, find_fallback_fonts, primary_candidates,
+    MAX_FALLBACKS, TextError, attach_fallbacks, disable_kerning, find_fallback_fonts, open_font,
+    primary_candidates,
 };
 
 /// The debug font's glyph size, in pixels at scale 1.
@@ -129,6 +130,29 @@ impl Text {
         (Self::debug(), Some(FontProblem::NoFont))
     }
 
+    /// Loads `path` at `px` pixels high with `fallbacks` attached behind it, along with its
+    /// [`Text::small`] and [`Text::tiny`] sizes, using an existing `SDL_ttf` context.
+    pub fn load(
+        ttf: &Sdl3TtfContext,
+        path: &Path,
+        fallbacks: &[PathBuf],
+        px: f32,
+    ) -> Result<Self, TextError> {
+        let open = |size: f32| -> Result<(Font<'static>, Vec<Font<'static>>), TextError> {
+            let mut font = open_font(ttf, path, size)?;
+            let behind = attach_fallbacks(ttf, &mut font, fallbacks, size);
+            Ok((font, behind))
+        };
+        let (font, main_fallbacks) = open(px)?;
+        let (small_font, small_fallbacks) = open(px * SMALL)?;
+        let (tiny_font, tiny_fallbacks) = open(px * TINY)?;
+        let small = Self::sized(Some(small_font), SMALL_DEBUG_SCALE, None, small_fallbacks);
+        let tiny = Self::sized(Some(tiny_font), SMALL_DEBUG_SCALE, None, tiny_fallbacks);
+        let mut text = Self::sized(Some(font), DEBUG_SCALE, Some(small), main_fallbacks);
+        text.tiny = Some(Box::new(tiny));
+        Ok(text)
+    }
+
     /// SDL's built-in 8×8 debug font, scaled (ASCII only).
     #[must_use]
     pub fn debug() -> Self {
@@ -235,6 +259,22 @@ impl Text {
         self.draw_scaled(canvas, text, x, y, color, 1.0)
     }
 
+    /// Draws `text` with its top left at `(x, y)` onto any render target using a caller-owned
+    /// [`TextCache`].
+    ///
+    /// Does not call [`TextCache::begin_frame`]; the caller advances the cache once per frame.
+    pub fn draw_cached<T: RenderTarget, C>(
+        &self,
+        canvas: &mut Canvas<T>,
+        cache: &mut TextCache<C>,
+        text: &str,
+        x: f32,
+        y: f32,
+        color: Color,
+    ) -> Result<(), sdl3::Error> {
+        self.draw_scaled_cached(canvas, cache, text, x, y, color, 1.0)
+    }
+
     /// Draws `text` scaled by `scale` with its top left at `(x, y)`.
     pub fn draw_scaled(
         &self,
@@ -248,11 +288,38 @@ impl Text {
         if text.is_empty() {
             return Ok(());
         }
-        let text = &*self.drawable(text);
-        if let Some(font) = &self.font {
+        if self.font.is_some() {
             let mut slot = self.cache.borrow_mut();
             let cache = slot.get_or_insert_with(|| TextCache::new(canvas.texture_creator()));
             cache.begin_frame();
+            return self.draw_scaled_cached(canvas, cache, text, x, y, color, scale);
+        }
+        let text = &*self.drawable(text);
+        let s = self.debug_scale * scale;
+        canvas.set_draw_color(color);
+        draw_debug_text_scaled(canvas, text, x, y, s)
+    }
+
+    /// Draws `text` scaled by `scale` with its top left at `(x, y)` onto any render target using
+    /// a caller-owned [`TextCache`].
+    ///
+    /// Does not call [`TextCache::begin_frame`]; the caller advances the cache once per frame.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_scaled_cached<T: RenderTarget, C>(
+        &self,
+        canvas: &mut Canvas<T>,
+        cache: &mut TextCache<C>,
+        text: &str,
+        x: f32,
+        y: f32,
+        color: Color,
+        scale: f32,
+    ) -> Result<(), sdl3::Error> {
+        if text.is_empty() {
+            return Ok(());
+        }
+        let text = &*self.drawable(text);
+        if let Some(font) = &self.font {
             if let Some((texture, w, h, _)) = cache.get(font, text, Ink::plain(color)) {
                 return canvas.copy(&*texture, None, FRect::new(x, y, w * scale, h * scale));
             }
@@ -281,22 +348,42 @@ impl Text {
         color: Color,
         scale: f32,
     ) -> Result<(), sdl3::Error> {
-        let Some(font) = self.font.as_ref().filter(|_| !text.is_empty()) else {
+        if self.font.is_none() || text.is_empty() {
             return self.draw_scaled(canvas, text, x, y, color, scale);
-        };
-        let text = &*self.drawable(text);
+        }
         let mut slot = self.cache.borrow_mut();
         let cache = slot.get_or_insert_with(|| TextCache::new(canvas.texture_creator()));
         cache.begin_frame();
+        self.draw_sideways_cached(canvas, cache, text, x, y, color, scale)
+    }
+
+    /// Draws `text` rotated 90° counterclockwise (reading bottom-to-top) at `scale` onto any render
+    /// target using a caller-owned [`TextCache`].
+    ///
+    /// Does not call [`TextCache::begin_frame`]; the caller advances the cache once per frame.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_sideways_cached<T: RenderTarget, C>(
+        &self,
+        canvas: &mut Canvas<T>,
+        cache: &mut TextCache<C>,
+        text: &str,
+        x: f32,
+        y: f32,
+        color: Color,
+        scale: f32,
+    ) -> Result<(), sdl3::Error> {
+        let Some(font) = self.font.as_ref().filter(|_| !text.is_empty()) else {
+            return self.draw_scaled_cached(canvas, cache, text, x, y, color, scale);
+        };
+        let text = &*self.drawable(text);
         if let Some((texture, w, h, _)) = cache.get(font, text, Ink::plain(color)) {
             let (w, h) = (w * scale, h * scale);
             let (cx, cy) = (x + h / 2.0, y + w / 2.0);
             let unturned = FRect::new(cx - w / 2.0, cy - h / 2.0, w, h);
             return canvas.copy_ex(&*texture, None, unturned, -90.0, None, false, false);
         }
-        drop(slot);
         tracing::warn!("text {text:?} not rendered");
-        self.draw_scaled(canvas, text, x, y, color, scale)
+        self.draw_scaled_cached(canvas, cache, text, x, y, color, scale)
     }
 }
 
