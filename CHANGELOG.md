@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-12-13
+
+### Fixed
+
+- `sm-fixes`: the recenter-bend detector reads bends that share a timestamp as one step, the last of them, so a return squeezed into one tick in shuffled order is still found when it stops short of center.
+
 ## [0.7.2] - 2026-12-11
 
 ### Changed
