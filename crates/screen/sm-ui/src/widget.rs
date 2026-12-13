@@ -6,8 +6,8 @@
 //! widgets (`hit.is_some()`), moved by [`Layer::move_focus`].
 
 use sdl3::pixels::Color;
-use sdl3::render::{FPoint, FRect, WindowCanvas};
-use sm_text::Text;
+use sdl3::render::{Canvas, FPoint, FRect, RenderTarget, WindowCanvas};
+use sm_text::{Text, TextCache};
 
 use crate::color::Rgb;
 use crate::glyph::{Glyph, Picture};
@@ -893,6 +893,31 @@ impl<H: Copy, P: Picture> Layer<H, P> {
         text: &Text,
         pointer: Option<(f32, f32)>,
     ) -> Result<(), sdl3::Error> {
+        self.draw_with(canvas, text, pointer, draw_words)
+    }
+
+    /// Draws every widget with `text` onto any render target using a caller-owned [`TextCache`].
+    ///
+    /// Does not call [`TextCache::begin_frame`]; the caller advances the cache once per frame.
+    pub fn draw_cached<T: RenderTarget, C>(
+        &self,
+        canvas: &mut Canvas<T>,
+        cache: &mut TextCache<C>,
+        text: &Text,
+        pointer: Option<(f32, f32)>,
+    ) -> Result<(), sdl3::Error> {
+        self.draw_with(canvas, text, pointer, |canvas, words| {
+            draw_words_cached(canvas, cache, words)
+        })
+    }
+
+    fn draw_with<T: RenderTarget>(
+        &self,
+        canvas: &mut Canvas<T>,
+        text: &Text,
+        pointer: Option<(f32, f32)>,
+        mut flush_words: impl FnMut(&mut Canvas<T>, &mut Vec<Words<'_>>) -> Result<(), sdl3::Error>,
+    ) -> Result<(), sdl3::Error> {
         let over = pointer.and_then(|(x, y)| {
             self.widgets
                 .iter()
@@ -912,7 +937,7 @@ impl<H: Copy, P: Picture> Layer<H, P> {
             let shaped = !matches!(widget.kind, Kind::Label { .. });
             if shaped && words.iter().any(|w| overlaps(w.room, widget.rect)) {
                 pen.draw(canvas)?;
-                draw_words(canvas, &mut words)?;
+                flush_words(canvas, &mut words)?;
             }
             let hover = over == Some(i);
             let focused = focused_widget == Some(i);
@@ -923,7 +948,7 @@ impl<H: Copy, P: Picture> Layer<H, P> {
             }
         }
         pen.draw(canvas)?;
-        draw_words(canvas, &mut words)
+        flush_words(canvas, &mut words)
     }
 }
 
@@ -954,6 +979,34 @@ fn draw_words(canvas: &mut WindowCanvas, words: &mut Vec<Words<'_>>) -> Result<(
             res
         } else {
             draw_label(canvas, w.font, w.words, w.room, w.color, w.align)
+        }
+    });
+    words.clear();
+    drawn
+}
+
+fn draw_words_cached<T: RenderTarget, C>(
+    canvas: &mut Canvas<T>,
+    cache: &mut TextCache<C>,
+    words: &mut Vec<Words<'_>>,
+) -> Result<(), sdl3::Error> {
+    let drawn = words.iter().try_for_each(|w| {
+        if let Some(clip) = w.clip {
+            let previous = canvas.clip_rect();
+            canvas.set_clip_rect(intersect_clip(previous, frect_to_clip(clip)));
+            let y = w.room.y + (w.room.h - w.font.line_height()) / 2.0;
+            let res = w.font.draw_cached(
+                canvas,
+                cache,
+                w.words,
+                w.room.x - w.scroll_x,
+                y,
+                Color::RGB(w.color.0, w.color.1, w.color.2),
+            );
+            canvas.set_clip_rect(previous);
+            res
+        } else {
+            draw_label_cached(canvas, cache, w.font, w.words, w.room, w.color, w.align)
         }
     });
     words.clear();
@@ -1494,6 +1547,36 @@ pub fn draw_label(
     font.draw(canvas, &shown, x, y, Color::RGB(color.0, color.1, color.2))
 }
 
+/// Draws `words` in `font` on one line inside `r` onto any render target using a caller-owned
+/// [`TextCache`].
+#[allow(clippy::too_many_arguments)]
+pub fn draw_label_cached<T: RenderTarget, C>(
+    canvas: &mut Canvas<T>,
+    cache: &mut TextCache<C>,
+    font: &Text,
+    words: &str,
+    r: FRect,
+    color: Rgb,
+    align: Align,
+) -> Result<(), sdl3::Error> {
+    let shown = fit(font, words, r.w);
+    let w = font.width(&shown);
+    let x = match align {
+        Align::Left => r.x,
+        Align::Center => r.x + (r.w - w) / 2.0,
+        Align::Right => r.x + r.w - w,
+    };
+    let y = r.y + (r.h - font.line_height()) / 2.0;
+    font.draw_cached(
+        canvas,
+        cache,
+        &shown,
+        x,
+        y,
+        Color::RGB(color.0, color.1, color.2),
+    )
+}
+
 /// Truncates `words` with an ellipsis to fit `width` in `font`, or returns `words` whole if it
 /// already fits.
 #[must_use]
@@ -1588,7 +1671,7 @@ pub fn wrap_hints(font: &Text, hints: &str, width: f32) -> Vec<String> {
 
 /// Fills a one-pixel outline just inside `r` using filled rectangles (staying in the triangle
 /// batch instead of switching to line primitives).
-pub fn outline_rect(canvas: &mut WindowCanvas, r: FRect) -> Result<(), sdl3::Error> {
+pub fn outline_rect<T: RenderTarget>(canvas: &mut Canvas<T>, r: FRect) -> Result<(), sdl3::Error> {
     if r.w <= 2.0 || r.h <= 2.0 {
         return canvas.fill_rect(r);
     }
@@ -2066,5 +2149,30 @@ mod tests {
         assert_eq!(layer.hit(150.0, 65.0), Some(Hit::A));
         assert!(layer.move_focus(Direction::Down));
         assert_eq!(layer.activate(), Some(Hit::A));
+    }
+
+    #[test]
+    fn layer_draws_onto_offscreen_surface_with_caller_cache() {
+        let format = sm_text::argb8888().expect("ARGB8888 format");
+        let surface = sdl3::surface::Surface::new(320, 120, format).expect("surface");
+        let mut canvas = surface.into_canvas().expect("software canvas");
+        let mut cache = TextCache::new(canvas.texture_creator());
+        let text = Text::debug();
+
+        let mut layer: Layer<Hit> = Layer::new(Scale::mouse(1.0), Theme::DARK);
+        layer.fill(FRect::new(10.0, 10.0, 300.0, 100.0), Theme::DARK.panel, 8.0);
+        layer.button(
+            FRect::new(24.0, 24.0, 120.0, 34.0),
+            ("Menu", None),
+            Style::Chip,
+            true,
+            Hit::A,
+        );
+        layer.slider(FRect::new(24.0, 72.0, 240.0, 24.0), 0.5, false, Hit::B);
+
+        cache.begin_frame();
+        layer
+            .draw_cached(&mut canvas, &mut cache, &text, Some((50.0, 40.0)))
+            .expect("draw_cached on software surface");
     }
 }

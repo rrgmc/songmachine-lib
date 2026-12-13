@@ -1,8 +1,8 @@
 //! Compact anchored choice list ([`PopupPicker`]) for dropdown filters and menus, with pointer,
 //! touch, and D-pad support.
 
-use sdl3::render::{FRect, WindowCanvas};
-use sm_text::Text;
+use sdl3::render::{Canvas, FRect, RenderTarget, WindowCanvas};
+use sm_text::{Text, TextCache};
 
 use crate::color::{Rgb, mix};
 use crate::glyph::{Glyph, Picture};
@@ -383,11 +383,37 @@ impl<H: Copy, P: Picture> PopupPicker<H, P> {
         pointer: Option<(f32, f32)>,
     ) -> Result<(), sdl3::Error> {
         self.frame.draw(canvas, text, None)?;
+        self.draw_body(canvas, pointer, |canvas, p| {
+            self.layer.draw(canvas, text, p)
+        })
+    }
+
+    /// Draws the popup frame, clipped rows, and scrollbar onto any render target using a
+    /// caller-owned [`TextCache`].
+    pub fn draw_cached<T: RenderTarget, C>(
+        &self,
+        canvas: &mut Canvas<T>,
+        cache: &mut TextCache<C>,
+        text: &Text,
+        pointer: Option<(f32, f32)>,
+    ) -> Result<(), sdl3::Error> {
+        self.frame.draw_cached(canvas, cache, text, None)?;
+        self.draw_body(canvas, pointer, |canvas, p| {
+            self.layer.draw_cached(canvas, cache, text, p)
+        })
+    }
+
+    fn draw_body<T: RenderTarget>(
+        &self,
+        canvas: &mut Canvas<T>,
+        pointer: Option<(f32, f32)>,
+        draw_rows: impl FnOnce(&mut Canvas<T>, Option<(f32, f32)>) -> Result<(), sdl3::Error>,
+    ) -> Result<(), sdl3::Error> {
         let previous = canvas.clip_rect();
         let clip = intersect_clip(previous, frect_to_clip(self.body));
         canvas.set_clip_rect(clip);
         let pointer = pointer.filter(|&(x, y)| inside(self.body, x, y));
-        let drawn = self.layer.draw(canvas, text, pointer);
+        let drawn = draw_rows(canvas, pointer);
         canvas.set_clip_rect(previous);
         drawn?;
 

@@ -3,8 +3,8 @@
 
 use std::time::Duration;
 
-use sdl3::render::{FRect, WindowCanvas};
-use sm_text::Text;
+use sdl3::render::{Canvas, FRect, RenderTarget, WindowCanvas};
+use sm_text::{Text, TextCache};
 
 use crate::glyph::Glyph;
 use crate::widget::{Align, Kind, Layer, Scale, Size, Theme};
@@ -131,6 +131,16 @@ impl Tooltip {
     /// Draws the tooltip.
     pub fn draw(&self, canvas: &mut WindowCanvas, text: &Text) -> Result<(), sdl3::Error> {
         self.layer.draw(canvas, text, None)
+    }
+
+    /// Draws the tooltip onto any render target using a caller-owned [`TextCache`].
+    pub fn draw_cached<T: RenderTarget, C>(
+        &self,
+        canvas: &mut Canvas<T>,
+        cache: &mut TextCache<C>,
+        text: &Text,
+    ) -> Result<(), sdl3::Error> {
+        self.layer.draw_cached(canvas, cache, text, None)
     }
 }
 

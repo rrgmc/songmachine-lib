@@ -12,7 +12,7 @@ pub mod text_input;
 pub mod tooltip;
 pub mod widget;
 
-pub use sm_text::{DebugTexts, FontProblem, Text, draw_debug_text_scaled};
+pub use sm_text::{DebugTexts, FontProblem, Text, TextCache, draw_debug_text_scaled};
 
 pub use crate::color::Rgb;
 pub use crate::glyph::{Glyph, Grid, Picture};
@@ -25,6 +25,6 @@ pub use crate::text_input::{
 pub use crate::tooltip::{DEFAULT_TOOLTIP_DELAY, Tooltip, TooltipDelay};
 pub use crate::widget::{
     Align, Direction, Kind, Layer, Mode, Scale, SidePanel, Size, Style, Theme, Widget,
-    button_width, chip_more_width, draw_label, fit, glyph_side, inside, outline_rect, slider_step,
-    slider_value_at, stepper_width, wrap, wrap_hints,
+    button_width, chip_more_width, draw_label, draw_label_cached, fit, glyph_side, inside,
+    outline_rect, slider_step, slider_value_at, stepper_width, wrap, wrap_hints,
 };

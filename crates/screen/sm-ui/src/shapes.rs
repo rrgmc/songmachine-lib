@@ -4,7 +4,7 @@
 use std::f32::consts::TAU;
 
 use sdl3::pixels::FColor;
-use sdl3::render::{FPoint, FRect, Vertex, VertexIndices, WindowCanvas};
+use sdl3::render::{Canvas, FPoint, FRect, RenderTarget, Vertex, VertexIndices};
 
 use crate::color::Rgb;
 
@@ -68,7 +68,7 @@ impl Shapes {
     }
 
     /// Draws all queued triangles in one `render_geometry` call and clears the buffer.
-    pub fn draw(&mut self, canvas: &mut WindowCanvas) -> Result<(), sdl3::Error> {
+    pub fn draw<T: RenderTarget>(&mut self, canvas: &mut Canvas<T>) -> Result<(), sdl3::Error> {
         if self.vertices.is_empty() {
             return Ok(());
         }
