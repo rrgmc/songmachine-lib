@@ -1,1 +1,0 @@
-- `TextCache::set_budget_px` and `TextCache::budget_px` set and read how much pixel area the cache may hold, so a caller drawing to a large screen can give it room for that screen's larger strings. `TextCache::held_px` says how much it holds now, and `sm_text::cache::DEFAULT_BUDGET_PX` is the 4 megapixels a new cache starts with.
