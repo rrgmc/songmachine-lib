@@ -1,0 +1,1 @@
+- `sm-text`'s `TextCache` no longer evicts a string used this frame or the one before. A string built near the top of a frame used to evict a row further down that the last frame had drawn, so a caller that skips a string until it is built showed that row blinking off each time a new string arrived. The cache now goes over budget while two frames' strings do not fit.

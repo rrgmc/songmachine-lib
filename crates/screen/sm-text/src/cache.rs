@@ -720,7 +720,17 @@ struct Key {
     outline_px: i32,
 }
 
+/// The pixel area a new [`TextCache`] may hold: 4 megapixels, about 16 MB at 32 bpp.
+///
+/// About two 1080p screens' worth. A cache drawing to a larger screen should be given more with
+/// [`TextCache::set_budget_px`], because every string it holds grows with the screen.
+pub const DEFAULT_BUDGET_PX: usize = 4 * 1024 * 1024;
+
 /// Bounded LRU cache of rendered text textures, keyed by font address, text, color, and outline.
+///
+/// **Call [`TextCache::begin_frame`] once a frame.** It is what tells the strings still in use
+/// from the ones that are not. Eviction never takes a string used this frame or the one before,
+/// so a cache never advanced never evicts anything.
 ///
 /// **Call [`TextCache::clear`] whenever fonts are rebuilt** so a new `Font` at a reused address
 /// cannot hit a stale texture.
@@ -732,6 +742,8 @@ pub struct TextCache<C> {
     creator: TextureCreator<C>,
     entries: HashMap<Key, Entry>,
     held_px: usize,
+    /// How much pixel area the entries may hold before the least recently used go.
+    budget_px: usize,
     sweep: u64,
     saw_cjk: bool,
     lookup: Key,
@@ -740,16 +752,14 @@ pub struct TextCache<C> {
 }
 
 impl<C> TextCache<C> {
-    /// Pixel area budget across all cached textures (4 megapixels, ~16 MB at 32 bpp).
-    const BUDGET_PX: usize = 4 * 1024 * 1024;
-
-    /// Creates an empty cache backed by `creator`.
+    /// Creates an empty cache backed by `creator`, holding up to [`DEFAULT_BUDGET_PX`].
     #[must_use]
     pub fn new(creator: TextureCreator<C>) -> Self {
         Self {
             creator,
             entries: HashMap::new(),
             held_px: 0,
+            budget_px: DEFAULT_BUDGET_PX,
             sweep: 0,
             saw_cjk: false,
             lookup: Key {
@@ -766,6 +776,27 @@ impl<C> TextCache<C> {
     /// Marks the start of a frame so eviction orders entries by recency.
     pub fn begin_frame(&mut self) {
         self.sweep = self.sweep.wrapping_add(1);
+    }
+
+    /// How much pixel area the cache may hold before it evicts.
+    #[must_use]
+    pub fn budget_px(&self) -> usize {
+        self.budget_px
+    }
+
+    /// Sets how much pixel area the cache may hold before it evicts.
+    ///
+    /// **Scale it with the screen.** A string's texture grows with the face it is drawn in, and a
+    /// face is sized to the screen, so a budget that holds a frame's strings at 1080p holds about a
+    /// quarter of them at 4K. Lowering it evicts nothing until the next string is built.
+    pub fn set_budget_px(&mut self, budget_px: usize) {
+        self.budget_px = budget_px;
+    }
+
+    /// Pixel area the cached textures hold now.
+    #[must_use]
+    pub fn held_px(&self) -> usize {
+        self.held_px
     }
 
     /// Number of cached strings currently held.
@@ -811,8 +842,8 @@ impl<C> TextCache<C> {
             used: self.sweep,
         };
         self.held_px += entry.held_px();
-        self.entries.insert(key.clone(), entry);
-        self.evict_to_budget(&key);
+        self.entries.insert(key, entry);
+        self.evict_to_budget();
     }
 
     pub(crate) fn get(
@@ -923,12 +954,22 @@ impl<C> TextCache<C> {
         }
     }
 
-    fn evict_to_budget(&mut self, keep: &Key) {
-        while self.held_px > Self::BUDGET_PX {
+    /// Evicts the least recently used strings until the cache is within its budget.
+    ///
+    /// **Never a string used this frame or the one before**, the one just built included. The
+    /// previous frame's strings are the ones this frame has not reached yet: a string built near
+    /// the top of a frame used to evict a row drawn further down, which the last frame drew and
+    /// this one was about to. A caller that holds a string back until it is built then left that
+    /// row off for the frames its rebuild took, and it blinked each time a new string arrived. Over
+    /// budget while two frames' strings do not fit is the cheaper fault, and the next string built
+    /// once the screen moves on brings it back.
+    fn evict_to_budget(&mut self) {
+        let sweep = self.sweep;
+        while self.held_px > self.budget_px {
             let Some(oldest) = self
                 .entries
                 .iter()
-                .filter(|(key, _)| *key != keep)
+                .filter(|(_, entry)| sweep.wrapping_sub(entry.used) > 1)
                 .min_by_key(|(_, entry)| entry.used)
                 .map(|(key, _)| key.clone())
             else {
@@ -1243,6 +1284,55 @@ mod tests {
             &ring,
             usize::try_from(ink.outline_px).expect("offset"),
         )
+    }
+
+    /// Needs a real font, so it runs where one can be found and says so where none can.
+    #[test]
+    fn eviction_never_takes_a_string_this_frame_or_the_last_used() {
+        let Some(path) = crate::font::find_font(None, None) else {
+            eprintln!("no font on this machine: skipped");
+            return;
+        };
+        let ttf = sdl3::ttf::init().expect("SDL3_ttf");
+        let font = crate::font::open_font(&ttf, &path, 48.0).expect("font");
+        let format = crate::argb8888().expect("ARGB8888 format");
+        let surface = sdl3::surface::Surface::new(64, 64, format).expect("surface");
+        let canvas = surface.into_canvas().expect("software canvas");
+        let mut cache = TextCache::new(canvas.texture_creator());
+        assert_eq!(cache.budget_px(), DEFAULT_BUDGET_PX);
+        // Smaller than any one string, so every frame asks for more than the cache may hold.
+        cache.set_budget_px(1);
+        let style = TextStyle::plain(Color::RGB(0xFF, 0xC8, 0x3C), Align::Left);
+        let far = Instant::now() + std::time::Duration::from_secs(60);
+        let build = |cache: &mut TextCache<_>, text: &str| {
+            assert!(cache.prepare(&font, text, &style, far), "{text} built");
+        };
+
+        cache.begin_frame();
+        build(&mut cache, "the line being sung");
+        build(&mut cache, "the line waiting below it");
+        assert_eq!(cache.len(), 2, "both strings this frame asked for are kept");
+        assert!(cache.held_px() > cache.budget_px());
+
+        // A new string near the top of the frame, before the rows below it are reached: the two
+        // the last frame drew are still kept. This is the eviction that made a waiting row blink.
+        cache.begin_frame();
+        build(&mut cache, "0:42");
+        assert_eq!(cache.len(), 3, "the last frame's strings are kept");
+        build(&mut cache, "the line being sung");
+
+        // Two frames on, a string neither frame asked for goes; one the last frame drew stays.
+        cache.begin_frame();
+        build(&mut cache, "the line after that");
+        assert_eq!(cache.len(), 3, "the waiting line goes, the clock stays");
+        // Already held, so asking again builds nothing.
+        build(&mut cache, "the line being sung");
+        assert_eq!(cache.len(), 3);
+
+        cache.begin_frame();
+        cache.set_budget_px(DEFAULT_BUDGET_PX);
+        build(&mut cache, "a short line");
+        assert_eq!(cache.len(), 4, "within budget, nothing goes");
     }
 
     /// Needs a real font, so it runs where one can be found and says so where none can.
