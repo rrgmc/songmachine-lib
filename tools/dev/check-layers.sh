@@ -66,7 +66,7 @@ HEAVY_DEPS = {
     "cpal": {"audio"},
     "rustysynth": {"audio"},
     "midir": {"audio"},
-    "ureq": {"audio"},
+    "ureq": {"audio", "web"},
     "sdl3": {"screen"},
     "sdl3-sys": {"screen"},
     "sdl3-ttf-sys": {"screen"},

@@ -1,0 +1,24 @@
+[package]
+name = "sm-range"
+description = "Files served and read by HTTP byte range: an axum handler answering 206, and a Read + Seek client with read-ahead and a bounded disk cache."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+axum = { workspace = true }
+futures-core = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["fs"] }
+tracing = { workspace = true }
+ureq = { workspace = true }
+
+[dev-dependencies]
+sm-pkg = { path = "../../song/sm-pkg" }
