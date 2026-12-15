@@ -1,6 +1,6 @@
 [package]
 name = "sm-web-guard"
-description = "Loopback Host and same-origin request guards for local axum web tools and APIs."
+description = "Request guards for axum web tools and APIs: loopback Host, same-origin writes, and password-issued bearer tokens."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,10 +11,26 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# `PasswordGate` and `require_token`. **Off by default so a loopback-only tool compiles no argon2**
+# for a guard it never uses.
+password = ["dep:argon2", "dep:ctutils", "dep:getrandom", "dep:hmac", "dep:sha2", "dep:thiserror"]
+
 [dependencies]
 axum = { workspace = true }
 tracing = { workspace = true }
+# The bearer token is an HMAC keyed on the stored argon2 hash, so nothing is held per session and
+# changing the password ends every token issued against the old one.
+argon2 = { workspace = true, optional = true }
+ctutils = { workspace = true, optional = true }
+getrandom = { workspace = true, optional = true }
+hmac = { workspace = true, optional = true }
+sha2 = { workspace = true, optional = true }
+thiserror = { workspace = true, optional = true }
 
 [dev-dependencies]
+# Itself, with `password` on, so `cargo test --workspace` and clippy's `--all-targets` reach the
+# feature-gated tests and doc test without `--all-features`.
+sm-web-guard = { path = ".", features = ["password"] }
 tokio = { workspace = true }
 tower = { workspace = true }
