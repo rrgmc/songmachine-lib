@@ -2772,6 +2772,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "sm-mirror"
+version = "0.8.2"
+dependencies = [
+ "axum",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sm-range",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "ureq",
+]
+
+[[package]]
 name = "sm-osopen"
 version = "0.8.2"
 
