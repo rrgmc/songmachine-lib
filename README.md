@@ -22,7 +22,7 @@ Crates are named `sm-<noun>` and live in `crates/<layer>/`:
 | `song` | Reading music files: lyrics, fixes, the package container, melody detection |
 | `audio` | The audio output, SoundFont banks, MIDI ports |
 | `screen` | Drawing with SDL3: text, widgets, QR codes |
-| `web` | The web tools' request guards, static assets and window |
+| `web` | The web tools' request guards, static assets and window; finding services on the network; files served and read by byte range |
 
 ## Using it
 

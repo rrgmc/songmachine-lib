@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*/*"]
 
 [workspace.package]
-version = "0.8.1"
+version = "0.8.2"
 edition = "2024"
 # Equal to the pin in `rust-toolchain.toml`; raise the two together.
 rust-version = "1.98.1"
@@ -27,6 +27,8 @@ fluent-bundle = "0.16.0"
 fluent-syntax = "0.12.0"
 form_urlencoded = "1.2.2"
 futures-core = "0.3.34"
+getrandom = "0.4.3"
+mdns-sd = "0.21.1"
 midir = "0.11.1"
 midly = "0.5.3"
 qrcode = { version = "0.14.1", default-features = false }
