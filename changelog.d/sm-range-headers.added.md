@@ -1,0 +1,1 @@
+- `sm-range` sends request headers: `Options::headers` goes with every range request, the first one included, so a client can read from a server that wants `Authorization: Bearer <token>`. It takes the same shape as `sm-mirror`'s `Options::headers`.

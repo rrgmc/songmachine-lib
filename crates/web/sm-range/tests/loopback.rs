@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 
 use axum::Router;
 use axum::extract;
-use axum::http::HeaderMap;
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::IntoResponse;
 use axum::routing::get;
 use sm_range::{Client, Options, RangeError, serve_file};
 
@@ -18,6 +19,12 @@ struct Server {
 
 impl Server {
     fn start(dir: &Path) -> Self {
+        Self::start_guarded(dir, None)
+    }
+
+    /// As [`Server::start`], answering `401` to any request without `Authorization: <token>`
+    /// when a token is given.
+    fn start_guarded(dir: &Path, token: Option<&'static str>) -> Self {
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .enable_all()
@@ -34,7 +41,13 @@ impl Server {
             get(
                 move |extract::Path(name): extract::Path<String>, headers: HeaderMap| {
                     let path = dir.join(name);
-                    async move { serve_file(path, &headers).await }
+                    async move {
+                        let given = headers.get("authorization").and_then(|v| v.to_str().ok());
+                        if token.is_some() && given != token {
+                            return StatusCode::UNAUTHORIZED.into_response();
+                        }
+                        serve_file(path, &headers).await
+                    }
                 },
             ),
         );
@@ -262,6 +275,37 @@ fn a_cached_file_reads_with_the_server_gone_and_the_rest_is_unreachable() {
         .expect_err("never seen");
     assert!(never.is_unreachable(), "{never}");
 
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_server_that_wants_a_token_answers_401_without_it_and_206_with_it() {
+    const TOKEN: &str = "Bearer read-token";
+    let dir = scratch("token");
+    // Longer than the first request's read-ahead, so later fetches must carry the token too.
+    let bytes = pattern(40 * 1024 + 5);
+    std::fs::write(dir.join("served/f.bin"), &bytes).expect("write");
+    let server = Server::start_guarded(&dir.join("served"), Some(TOKEN));
+    let url = server.url("f.bin");
+
+    let without =
+        Client::with_options(dir.join("cache-without"), 1 << 20, small_blocks()).expect("client");
+    assert!(matches!(
+        without.open(&url),
+        Err(RangeError::Status { status: 401, .. })
+    ));
+
+    let options = Options {
+        headers: vec![("Authorization".to_owned(), TOKEN.to_owned())],
+        ..small_blocks()
+    };
+    let with = Client::with_options(dir.join("cache-with"), 1 << 20, options).expect("client");
+    let mut file = with.open(&url).expect("open with the token");
+    let mut all = Vec::new();
+    file.read_to_end(&mut all).expect("read with the token");
+    assert_eq!(all, bytes);
+
+    drop(server);
     let _ = std::fs::remove_dir_all(dir);
 }
 
