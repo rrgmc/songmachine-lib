@@ -1,0 +1,1 @@
+- The workspace needs `ureq` 3.5.2 or later. With 3.4.0 every `sm-range` read failed with "response body is larger than request limit", because each read body is exactly as long as its limit.
