@@ -11,18 +11,26 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# `PasswordGate` and `require_token`. **Off by default so a loopback-only tool compiles no argon2**
+# for a guard it never uses.
+password = ["dep:argon2", "dep:ctutils", "dep:getrandom", "dep:hmac", "dep:sha2", "dep:thiserror"]
+
 [dependencies]
-argon2 = { workspace = true }
 axum = { workspace = true }
+tracing = { workspace = true }
 # The bearer token is an HMAC keyed on the stored argon2 hash, so nothing is held per session and
 # changing the password ends every token issued against the old one.
-ctutils = { workspace = true }
-getrandom = { workspace = true }
-hmac = { workspace = true }
-sha2 = { workspace = true }
-thiserror = { workspace = true }
-tracing = { workspace = true }
+argon2 = { workspace = true, optional = true }
+ctutils = { workspace = true, optional = true }
+getrandom = { workspace = true, optional = true }
+hmac = { workspace = true, optional = true }
+sha2 = { workspace = true, optional = true }
+thiserror = { workspace = true, optional = true }
 
 [dev-dependencies]
+# Itself, with `password` on, so `cargo test --workspace` and clippy's `--all-targets` reach the
+# feature-gated tests and doc test without `--all-features`.
+sm-web-guard = { path = ".", features = ["password"] }
 tokio = { workspace = true }
 tower = { workspace = true }
