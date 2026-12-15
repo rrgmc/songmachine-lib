@@ -17,6 +17,7 @@ use flate2::Compression;
 use flate2::write::{DeflateDecoder, DeflateEncoder};
 
 use crate::linked;
+use crate::window::Window;
 
 /// Container version for packages that bundle their entries.
 pub const CONTAINER_VERSION: u16 = 1;
@@ -152,6 +153,12 @@ pub fn read_capped(
 }
 
 /// An open package container holding its reader and validated directory.
+///
+/// The reader is any `Read + Seek` source. A `File` is the common case; a source that fetches the
+/// package by byte range over the network reads the same way, because the container only ever
+/// seeks to the header, the footer, the directory and the entry it is asked for. An I/O error from
+/// the source comes back unchanged in [`ContainerError::Io`] or [`CappedRead::Io`], so a caller can
+/// still tell its own source's failures apart.
 #[derive(Debug)]
 pub struct Container<R> {
     reader: R,
@@ -379,6 +386,25 @@ impl<R: Read + Seek> Container<R> {
     /// Consumes the container and returns the underlying reader.
     pub fn into_inner(self) -> R {
         self.reader
+    }
+
+    /// Consumes the container and returns a seekable window over one stored entry.
+    ///
+    /// The directory is dropped and the reader kept, so the window reads the entry through the
+    /// same handle the directory was read through. Only a [`Method::Stored`] entry has a byte range
+    /// to seek into: a deflated or linked entry is refused with an
+    /// [`Unsupported`](std::io::ErrorKind::Unsupported) I/O error.
+    pub fn into_window(self, entry: &Entry) -> Result<Window<R>, ContainerError> {
+        if entry.method != Method::Stored {
+            return Err(ContainerError::Io(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                format!(
+                    "{} is not stored uncompressed in the package and has no byte range",
+                    entry.name
+                ),
+            )));
+        }
+        Ok(Window::new(self.reader, entry.offset, entry.stored_len)?)
     }
 }
 
@@ -869,6 +895,64 @@ mod tests {
         assert_eq!(linked_entry.method, Method::Linked);
         assert_eq!(linked_entry.real_len, 10);
         assert_eq!(linked_entry.crc, crc32fast::hash(b"midi-bytes"));
+    }
+
+    /// A source that is not a `File` and counts the bytes read through it.
+    struct Counting {
+        inner: Cursor<Vec<u8>>,
+        read: u64,
+    }
+
+    impl Read for Counting {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            let read = self.inner.read(buf)?;
+            self.read += read as u64;
+            Ok(read)
+        }
+    }
+
+    impl Seek for Counting {
+        fn seek(&mut self, pos: SeekFrom) -> std::io::Result<u64> {
+            self.inner.seek(pos)
+        }
+    }
+
+    #[test]
+    fn opens_any_seekable_source_and_windows_a_stored_entry() {
+        let video = vec![7_u8; 64 * 1024];
+        let raw = write_entries(
+            BUNDLED_FORMAT,
+            &[
+                ("media/0001.mp4", Method::Stored, &video),
+                ("manifest.json", Method::Deflate, b"{}"),
+            ],
+        );
+        let source = Counting {
+            inner: Cursor::new(raw),
+            read: 0,
+        };
+        let container = Container::open(source, BUNDLED_FORMAT).expect("open");
+        // Opening reads the header, the footer and the directory, never an entry's bytes.
+        assert!(container.reader.read < 256, "{}", container.reader.read);
+
+        let entry = container.entry("media/0001.mp4").expect("entry").clone();
+        let mut window = container.into_window(&entry).expect("window");
+        assert_eq!(window.len(), video.len() as u64);
+        window.seek(SeekFrom::End(-4)).expect("seek");
+        let mut tail = Vec::new();
+        window.read_to_end(&mut tail).expect("read");
+        assert_eq!(tail, [7, 7, 7, 7]);
+    }
+
+    #[test]
+    fn a_deflated_entry_has_no_window() {
+        let raw = write_entries(BUNDLED_FORMAT, &[("a.json", Method::Deflate, b"{}")]);
+        let container = Container::open(Cursor::new(raw), BUNDLED_FORMAT).expect("open");
+        let entry = container.entry("a.json").expect("entry").clone();
+        assert!(matches!(
+            container.into_window(&entry),
+            Err(ContainerError::Io(error)) if error.kind() == std::io::ErrorKind::Unsupported
+        ));
     }
 
     #[test]
