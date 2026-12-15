@@ -1,0 +1,1 @@
+- `sm-ui`: `fit` accepts words up to half a pixel wider than their room and keeps a word whole when cutting it would not save room, so a short label such as a language code no longer draws as nothing in a rectangle a float hair narrower than the word; `PopupPicker` sizes its box with a pixel of slack, so its widest row is never exact-fit.

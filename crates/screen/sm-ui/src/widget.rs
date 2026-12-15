@@ -1577,11 +1577,24 @@ pub fn draw_label_cached<T: RenderTarget, C>(
     )
 }
 
+/// How far, in pixels, words may exceed the room [`fit`] is given and still count as fitting.
+///
+/// Rectangles are computed in `f32` from positions that can be thousands of pixels out, so a room
+/// sized to exactly a word's width comes back a float hair narrower (23.99994 for 24). Half a
+/// pixel is below anything a screen can show.
+const FIT_SLACK: f32 = 0.5;
+
 /// Truncates `words` with an ellipsis to fit `width` in `font`, or returns `words` whole if it
-/// already fits.
+/// already fits, within half a pixel.
+///
+/// A non-empty word never vanishes when cutting it would not save room: if even its first
+/// character plus the ellipsis is no narrower than the whole word, the word is returned whole.
+/// Only a word wider than its shortest cut, in a room too narrow for that cut, comes back empty.
 #[must_use]
 pub fn fit(font: &Text, words: &str, width: f32) -> String {
-    if font.width(words) <= width {
+    let room = width + FIT_SLACK;
+    let whole = font.width(words);
+    if whole <= room {
         return words.to_owned();
     }
     let ellipsis = if font.turns() { "\u{2026}" } else { "..." };
@@ -1590,13 +1603,17 @@ pub fn fit(font: &Text, words: &str, width: f32) -> String {
     while lo < hi {
         let mid = (lo + hi).div_ceil(2);
         let tried: String = chars[..mid].iter().collect::<String>() + ellipsis;
-        if font.width(&tried) <= width {
+        if font.width(&tried) <= room {
             lo = mid;
         } else {
             hi = mid - 1;
         }
     }
     if lo == 0 {
+        let shortest: String = chars.iter().take(1).collect::<String>() + ellipsis;
+        if whole <= font.width(&shortest) {
+            return words.to_owned();
+        }
         return String::new();
     }
     chars[..lo].iter().collect::<String>().trim_end().to_owned() + ellipsis
@@ -2092,6 +2109,29 @@ mod tests {
         let cut = fit(&text, "Electric Guitar (clean)", 10.0 * w);
         assert!(text.width(&cut) <= 10.0 * w, "{cut:?}");
         assert!(cut.ends_with("..."), "{cut:?}");
+    }
+
+    #[test]
+    fn a_word_a_float_hair_wider_than_its_room_is_kept_whole() {
+        let text = Text::debug();
+        let word = text.width("EN");
+        // The room a rectangle sized exactly to the word comes back with at large x.
+        let x = 1937.0_f32;
+        let room = (x + word) - x - 0.00006;
+        assert!(room < word, "{room} vs {word}");
+        assert_eq!(fit(&text, "EN", room), "EN");
+        assert_eq!(fit(&text, "EN", word - 0.4), "EN");
+    }
+
+    #[test]
+    fn a_word_no_wider_than_its_shortest_cut_never_vanishes() {
+        let text = Text::debug();
+        // "E..." is wider than "EN", so cutting saves nothing: the word stays whole.
+        let room = text.width("E");
+        assert_eq!(fit(&text, "EN", room), "EN");
+        // A longer word in that room has nothing to show, and nothing is still the answer.
+        assert_eq!(fit(&text, "English", room), "");
+        assert_eq!(fit(&text, "", room), "");
     }
 
     #[test]

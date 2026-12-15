@@ -187,6 +187,9 @@ impl<H: Copy, P: Picture> PopupPicker<H, P> {
                 }
             })
             .fold(0.0, f32::max);
+        // A pixel of slack, rounded up, so the widest row is never sized exactly to its words:
+        // at large x its label rectangle comes back a float hair narrower than the word.
+        let inner_w = (inner_w + 1.0).ceil();
         let content_h: f32 = items.iter().map(|item| m.height(item)).sum();
 
         let (y, h) = place(&m, anchor, within, content_h + 2.0 * m.pad_y);
@@ -601,5 +604,52 @@ mod tests {
         }
         assert_eq!(popup.activate(), Some(Hit::Pick(8)));
         assert!(scroll.offset() > 0.0);
+    }
+
+    #[test]
+    fn the_widest_row_keeps_its_label_whole_anywhere_on_screen() {
+        let text = Text::debug();
+        let small = text.small();
+        let items = vec![
+            PopupItem::option("EN", Hit::Pick(0))
+                .detail("361")
+                .checked(true),
+            PopupItem::option("PT", Hit::Pick(1)).detail("12"),
+        ];
+        let screen = FRect::new(0.0, 0.0, 2400.0, 1200.0);
+        let mut placed = 0;
+        for step in 0..=40 {
+            let scale = 1.0 + step as f32 * 0.05;
+            for scale in [Scale::mouse(scale), Scale::touch(scale)] {
+                for x in 600..=1950 {
+                    let anchor = FRect::new(x as f32 + 0.37, 300.0, 1.0, 30.0);
+                    let popup = PopupPicker::<Hit>::new(
+                        &text,
+                        scale,
+                        Theme::DARK,
+                        anchor,
+                        screen,
+                        &items,
+                        Hit::Close,
+                        0.0,
+                    );
+                    for widget in &popup.layer.widgets {
+                        if let Kind::Label { text: words, .. } = &widget.kind {
+                            if words != "EN" {
+                                continue;
+                            }
+                            placed += 1;
+                            assert!(
+                                widget.rect.w >= small.width(words),
+                                "{words:?} gets {} at x {x}, {scale:?}",
+                                widget.rect.w
+                            );
+                            assert_eq!(crate::widget::fit(small, words, widget.rect.w), *words);
+                        }
+                    }
+                }
+            }
+        }
+        assert_eq!(placed, 41 * 2 * 1351);
     }
 }
