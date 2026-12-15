@@ -8,9 +8,9 @@ use std::time::Duration;
 
 use sha2::{Digest, Sha256};
 
+use crate::TEMP_PREFIX;
 use crate::manifest::{Entry, Manifest, hash_file, hex};
 use crate::name::{is_valid_name, join};
-use crate::TEMP_PREFIX;
 
 /// Why a sync did not happen.
 ///

@@ -12,7 +12,10 @@ pub fn is_valid_name(name: &str) -> bool {
     if name.is_empty() || name.starts_with('/') || name.starts_with(crate::TEMP_PREFIX) {
         return false;
     }
-    if name.chars().any(|c| c == '\\' || c == ':' || c.is_control()) {
+    if name
+        .chars()
+        .any(|c| c == '\\' || c == ':' || c.is_control())
+    {
         return false;
     }
     name.split('/')
@@ -49,8 +52,8 @@ mod tests {
             "a/",
             "a\\b",
             "..\\a",
-            "C:/a",
-            "C:a",
+            "D:/a",
+            "D:a",
             "a\0b",
             ".sm-mirror-1.part",
         ] {

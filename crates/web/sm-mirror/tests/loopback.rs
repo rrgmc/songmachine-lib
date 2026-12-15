@@ -146,7 +146,10 @@ fn a_file_the_server_no_longer_lists_is_removed() {
     assert_eq!(report.removed, names(&["nested/b c.zip", "stray.txt"]));
     assert!(report.added.is_empty() && report.replaced.is_empty());
     assert_eq!(contents(&copy), contents(&served));
-    assert!(!copy.join("nested").exists(), "an emptied folder is removed");
+    assert!(
+        !copy.join("nested").exists(),
+        "an emptied folder is removed"
+    );
 }
 
 #[test]
@@ -169,7 +172,10 @@ fn a_served_folder_that_is_gone_is_not_an_empty_list() {
     let before = contents(&copy);
 
     let error = sync(&server.manifest_url(), &copy).expect_err("no folder");
-    assert!(matches!(error, Error::Status { status: 404, .. }), "{error}");
+    assert!(
+        matches!(error, Error::Status { status: 404, .. }),
+        "{error}"
+    );
     assert_eq!(contents(&copy), before);
 }
 
@@ -187,7 +193,10 @@ fn a_name_that_escapes_the_folder_is_refused() {
     let error = sync(&server.manifest_url(), &copy).expect_err("escaping name");
     assert!(matches!(error, Error::Manifest { .. }), "{error}");
     assert!(!root.join("evil.txt").exists());
-    assert_eq!(contents(&copy), BTreeMap::from([("kept.zip".to_owned(), b"kept".to_vec())]));
+    assert_eq!(
+        contents(&copy),
+        BTreeMap::from([("kept.zip".to_owned(), b"kept".to_vec())])
+    );
 }
 
 #[test]
@@ -198,7 +207,10 @@ fn the_server_does_not_serve_outside_its_folder() {
     put(&served, "a.zip", b"pack");
     let server = Server::mirroring(&served);
 
-    for path in ["files/..%2Fsecret.txt", "files/a.zip%5C..%5C..%5Csecret.txt"] {
+    for path in [
+        "files/..%2Fsecret.txt",
+        "files/a.zip%5C..%5C..%5Csecret.txt",
+    ] {
         let url = format!("{}/lib/{path}", server.base);
         let response = ureq::Agent::config_builder()
             .http_status_as_error(false)
@@ -250,5 +262,9 @@ fn a_corrupted_download_is_refused_and_nothing_changes() {
         matches!(&error, Error::Corrupt { name, what: "checksum" } if name == "a.zip"),
         "{error}"
     );
-    assert_eq!(contents(&copy), before, "no file replaced, removed or left behind");
+    assert_eq!(
+        contents(&copy),
+        before,
+        "no file replaced, removed or left behind"
+    );
 }
