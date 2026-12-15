@@ -729,8 +729,8 @@ pub const DEFAULT_BUDGET_PX: usize = 4 * 1024 * 1024;
 /// Bounded LRU cache of rendered text textures, keyed by font address, text, color, and outline.
 ///
 /// **Call [`TextCache::begin_frame`] once a frame.** It is what tells the strings still in use
-/// from the ones that are not. Eviction never takes a string used since the last call, so a
-/// cache never advanced never evicts anything.
+/// from the ones that are not. Eviction never takes a string used this frame or the one before,
+/// so a cache never advanced never evicts anything.
 ///
 /// **Call [`TextCache::clear`] whenever fonts are rebuilt** so a new `Font` at a reused address
 /// cannot hit a stale texture.
@@ -956,18 +956,20 @@ impl<C> TextCache<C> {
 
     /// Evicts the least recently used strings until the cache is within its budget.
     ///
-    /// **Never a string used this frame**, the one just built included. One frame can ask for more
-    /// than the budget holds, and evicting part of what it asked for made it build that again on a
-    /// later frame, which evicted something else it needed: a string a caller holds back until it is
-    /// built then blinks on and off for as long as the frame keeps asking. Over budget for a frame
-    /// is the cheaper fault, and the next string built after the frame moves on brings it back.
+    /// **Never a string used this frame or the one before**, the one just built included. The
+    /// previous frame's strings are the ones this frame has not reached yet: a string built near
+    /// the top of a frame used to evict a row drawn further down, which the last frame drew and
+    /// this one was about to. A caller that holds a string back until it is built then left that
+    /// row off for the frames its rebuild took, and it blinked each time a new string arrived. Over
+    /// budget while two frames' strings do not fit is the cheaper fault, and the next string built
+    /// once the screen moves on brings it back.
     fn evict_to_budget(&mut self) {
         let sweep = self.sweep;
         while self.held_px > self.budget_px {
             let Some(oldest) = self
                 .entries
                 .iter()
-                .filter(|(_, entry)| entry.used != sweep)
+                .filter(|(_, entry)| sweep.wrapping_sub(entry.used) > 1)
                 .min_by_key(|(_, entry)| entry.used)
                 .map(|(key, _)| key.clone())
             else {
@@ -1286,7 +1288,7 @@ mod tests {
 
     /// Needs a real font, so it runs where one can be found and says so where none can.
     #[test]
-    fn eviction_never_takes_a_string_this_frame_used() {
+    fn eviction_never_takes_a_string_this_frame_or_the_last_used() {
         let Some(path) = crate::font::find_font(None, None) else {
             eprintln!("no font on this machine: skipped");
             return;
@@ -1312,22 +1314,25 @@ mod tests {
         assert_eq!(cache.len(), 2, "both strings this frame asked for are kept");
         assert!(cache.held_px() > cache.budget_px());
 
+        // A new string near the top of the frame, before the rows below it are reached: the two
+        // the last frame drew are still kept. This is the eviction that made a waiting row blink.
         cache.begin_frame();
+        build(&mut cache, "0:42");
+        assert_eq!(cache.len(), 3, "the last frame's strings are kept");
         build(&mut cache, "the line being sung");
+
+        // Two frames on, a string neither frame asked for goes; one the last frame drew stays.
+        cache.begin_frame();
         build(&mut cache, "the line after that");
-        assert_eq!(
-            cache.len(),
-            2,
-            "the string this frame stopped asking for goes"
-        );
-        // Already held, so drawing it again this frame builds nothing.
+        assert_eq!(cache.len(), 3, "the waiting line goes, the clock stays");
+        // Already held, so asking again builds nothing.
         build(&mut cache, "the line being sung");
-        assert_eq!(cache.len(), 2);
+        assert_eq!(cache.len(), 3);
 
         cache.begin_frame();
         cache.set_budget_px(DEFAULT_BUDGET_PX);
         build(&mut cache, "a short line");
-        assert_eq!(cache.len(), 3, "within budget, nothing goes");
+        assert_eq!(cache.len(), 4, "within budget, nothing goes");
     }
 
     /// Needs a real font, so it runs where one can be found and says so where none can.
