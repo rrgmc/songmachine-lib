@@ -9,6 +9,17 @@
 //!   `POST` without a preflight. [`is_cross_site`] and [`same_origin`] refuse state-changing
 //!   requests whose `Sec-Fetch-Site` or `Origin` header names another site, while still allowing
 //!   command-line clients (`curl`, scripts) that send neither header.
+//!
+//! A server reachable from the LAN guards with a password instead: [`PasswordGate`] exchanges one
+//! for a bearer token, and [`require_token`] refuses a request without a valid one. A read gate is
+//! open until its password is set; an admin gate is closed until then, and never accepts a read
+//! token.
+
+pub mod password;
+
+pub use password::{
+    Grant, LoginError, PasswordGate, WhenUnset, bearer_token, hash_password, require_token,
+};
 
 use std::net::{Ipv4Addr, Ipv6Addr};
 

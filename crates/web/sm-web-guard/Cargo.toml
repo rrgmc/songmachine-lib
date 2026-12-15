@@ -1,6 +1,6 @@
 [package]
 name = "sm-web-guard"
-description = "Loopback Host and same-origin request guards for local axum web tools and APIs."
+description = "Request guards for axum web tools and APIs: loopback Host, same-origin writes, and password-issued bearer tokens."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,7 +12,15 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+argon2 = { workspace = true }
 axum = { workspace = true }
+# The bearer token is an HMAC keyed on the stored argon2 hash, so nothing is held per session and
+# changing the password ends every token issued against the old one.
+ctutils = { workspace = true }
+getrandom = { workspace = true }
+hmac = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
