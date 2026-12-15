@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-15
+
+### Added
+
+- `sm-range` sends request headers: `Options::headers` goes with every range request, the first one included, so a client can read from a server that wants `Authorization: Bearer <token>`. It takes the same shape as `sm-mirror`'s `Options::headers`.
+
+### Fixed
+
+- The workspace needs `ureq` 3.5.2 or later. With 3.4.0 every `sm-range` read failed with "response body is larger than request limit", because each read body is exactly as long as its limit.
+
 ## [0.9.0] - 2026-12-15
 
 ### Added
