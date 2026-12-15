@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-15
+
+### Added
+
+- `TextCache::set_budget_px` and `TextCache::budget_px` set and read how much pixel area the cache may hold, so a caller drawing to a large screen can give it room for that screen's larger strings. `TextCache::held_px` says how much it holds now, and `sm_text::cache::DEFAULT_BUDGET_PX` is the 4 megapixels a new cache starts with.
+
+### Fixed
+
+- `sm-text`'s `TextCache` no longer evicts a string used this frame or the one before. A string built near the top of a frame used to evict a row further down that the last frame had drawn, so a caller that skips a string until it is built showed that row blinking off each time a new string arrived. The cache now goes over budget while two frames' strings do not fit.
+
 ## [0.9.1] - 2026-12-15
 
 ### Added
