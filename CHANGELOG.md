@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-15
+
+### Added
+
+- `sm-discover`: advertise and find a service on the local network over mDNS, moved out of KaraokeMachine's `km_api::discover` with the service type, default port, fallback name and opt-out variable passed in as a `Service`. It holds the advertiser and its re-publish policy (`Advert`, `advert_action`), the one-shot `browse` and the long-lived `watch::Watcher` over one `Registry`, the shape-checked `url` TXT record (`sighting_url`), and `known`: the remembered service, `choose`, and the id-over-address rule. It enters now because KaraokeMachine's library server uses it and PianoMachine adopts it in the library-server plan's milestone 8.
+- `sm-mirror`: keep a folder of files in step with a server's list, by name, size and SHA-256. `Manifest::of_dir` lists a folder; `router` (or `serve_manifest` and `serve_entry`) serves its `manifest.json` and its files by range through `sm-range`; `sync` downloads what is missing or changed into verified temporary files and only then deletes what the server no longer lists and renames the new files in, so a server that does not answer, a name that leaves the folder or a corrupted download leaves the folder exactly as it was. It enters now because KaraokeMachine copies its song library's wallpaper packs into each machine's folder with it, and PianoMachine adopts it in the library-server plan's milestone 8.
+- `sm-pkg`: `Window` is an owned, seekable window over one stored entry, from `Container::into_window`. It reads through whatever source the container was opened from, so a package fetched by byte range over the network gives a decoder the same window a `File` does, and `Window<File>` stays the default.
+- `sm-range`: a file served and read by HTTP byte range. `serve_file` answers an axum request with `206` and `Content-Range`, `200` for the whole file, or `416` past the end, with an `ETag` and `If-Range`; `Client` opens a URL as a `RemoteFile`, a `Read + Seek + Send + Sync` source that reads ahead and keeps blocks in a disk cache bounded in bytes. A server that does not answer is told apart as `RangeError::Unreachable`, and a file seen before still opens from the cache without it. Used by KaraokeMachine's song library, and adopted by PianoMachine's in the same plan.
+- `sm-web-guard`: behind the new `password` feature (off by default), `PasswordGate` exchanges a password for a bearer token, and the `require_token` middleware refuses a request without a valid one. `PasswordGate::read()` is open until a read password is set and issues tokens a client can keep; `PasswordGate::admin()` is closed until a password is set, and never accepts a read token. Passwords are stored as Argon2id hashes, tokens are HMAC-signed with no session table, and logins are rate-limited per address and overall. For the library server's optional read password; KaraokeMachine adopts it there, and PianoMachine in the library plan's milestone 8.
+
 ## [0.8.2] - 2026-12-15
 
 ### Fixed

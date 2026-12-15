@@ -1,1 +1,0 @@
-- `sm-pkg`: `Window` is an owned, seekable window over one stored entry, from `Container::into_window`. It reads through whatever source the container was opened from, so a package fetched by byte range over the network gives a decoder the same window a `File` does, and `Window<File>` stays the default.
