@@ -1,0 +1,1 @@
+- `sm-text`'s `TextCache` no longer evicts a string the current frame has used. When one frame needed more than the 4-megapixel budget, as a 4K screen's lyric lines do, it evicted strings the frame was still drawing. A caller that skips a string until it is built then showed that string blinking on and off. The cache now goes over budget for that frame instead.
