@@ -6,7 +6,8 @@
 //! - **The client half**, [`Client`] and [`RemoteFile`], reads such a file as a
 //!   `Read + Seek + Send + Sync` source: it fetches blocks by range, reads ahead, and keeps them in
 //!   a disk cache bounded in bytes, evicting the least recently used. Anything that reads a seekable
-//!   source reads a remote file the same way, a package container included.
+//!   source reads a remote file the same way, a package container included. Every request carries
+//!   [`Options::headers`], so a server that wants a read token gets one.
 //!
 //! A server that does not answer is told apart from one that answers wrongly:
 //! [`RangeError::is_unreachable`], and [`RangeError::find`] for an error that came out of `Read` or

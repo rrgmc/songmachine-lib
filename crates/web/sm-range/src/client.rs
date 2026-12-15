@@ -21,6 +21,9 @@ pub struct Options {
     pub connect_timeout: Duration,
     /// How long one request may take from start to the last byte. Default 30 s.
     pub timeout: Duration,
+    /// Headers sent with every request, the first one that learns the file's length included: a
+    /// read token for instance, `("Authorization", "Bearer …")`.
+    pub headers: Vec<(String, String)>,
 }
 
 impl Default for Options {
@@ -30,6 +33,7 @@ impl Default for Options {
             read_ahead: 8,
             connect_timeout: Duration::from_secs(3),
             timeout: Duration::from_secs(30),
+            headers: Vec::new(),
         }
     }
 }
@@ -196,8 +200,6 @@ impl Client {
             .block_size
             .saturating_mul(u64::from(options.read_ahead));
         let mut response = match self
-            .shared
-            .agent
             .get(url)
             .header("Range", format!("bytes=0-{}", first - 1))
             .call()
@@ -252,6 +254,15 @@ impl Client {
             file.keep(0, &bytes);
         }
         Ok(file)
+    }
+
+    /// A GET for `url` carrying [`Options::headers`].
+    fn get(&self, url: &str) -> ureq::RequestBuilder<ureq::typestate::WithoutBody> {
+        let mut request = self.shared.agent.get(url);
+        for (name, value) in &self.shared.options.headers {
+            request = request.header(name, value);
+        }
+        request
     }
 
     fn remote(&self, url: &str, known: Known) -> RemoteFile {
@@ -404,8 +415,6 @@ impl RemoteFile {
 
         let mut request = self
             .client
-            .shared
-            .agent
             .get(&self.url)
             .header("Range", format!("bytes={start}-{end}"));
         if let Some(tag) = &self.known.etag {
