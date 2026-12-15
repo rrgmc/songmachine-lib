@@ -21,7 +21,7 @@ depend on. `tools/dev/check-layers.sh` checks every crate against this table via
 | `song` | Reading music files: lyrics, fixes, the package container, melody detection | `platform` | none: pure Rust, reads bytes, opens no device |
 | `audio` | Sound and MIDI out of and into the machine: the output stream, the banks, MIDI ports | `platform`, `song` | `cpal`, `rustysynth`, `midir`, `ureq` (bank fetch) |
 | `screen` | Drawing with SDL3: text, widgets, pictures, QR codes | `platform` | `sdl3`, `sdl3-ttf-sys`, `qrcode` |
-| `web` | Pages and windows for the web tools: the request guards, the static assets, the folder picker, the webview window; finding services on the network over mDNS | `platform` | `axum`, `tokio`, `askama`, `tao`, `wry` |
+| `web` | Pages and windows for the web tools: the request guards, the static assets, the folder picker, the webview window; finding services on the network over mDNS; files served and read by byte range | `platform` | `axum`, `tokio`, `askama`, `tao`, `wry`, `ureq` (range client) |
 | `testing` | What more than one crate's tests need | anything, as a dev-dependency only | as needed |
 
 `audio` and `screen` never depend on each other. A crate that wants both is an application.
