@@ -1,4 +1,4 @@
-# songmachine-lib
+# <img src="docs/icon/songmachine-lib.svg" alt="" width="48" height="48" align="top"> songmachine-lib
 
 The Rust crates shared by three applications that play music through a SoundFont:
 
