@@ -36,3 +36,7 @@ sm-ui = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.1.0" }
 ## License
 
 [MIT](LICENSE).
+
+## Author
+
+Rangel Reale (realerangel@gmail.com)
