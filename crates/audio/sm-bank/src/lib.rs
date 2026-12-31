@@ -7,6 +7,7 @@
 pub mod catalog;
 pub mod digest;
 pub mod fetch;
+mod tls;
 
 pub use catalog::{CatalogBank, OFFERED, Status, TABLE, bank, catalog, colombo, fetchable};
 pub use fetch::{

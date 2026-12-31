@@ -100,11 +100,8 @@ pub const COLOMBO_ARCHIVE: ArchiveBank = ArchiveBank {
 /// Builds a `ureq::Agent` configured for bank downloads (HTTPS-only with reasonable timeouts).
 #[must_use]
 pub fn http_agent(user_agent: Option<&str>) -> ureq::Agent {
-    // `ring` is deprecated in rustls 0.23.48 in favor of `aws-lc-rs`, but `aws-lc-sys` breaks on
-    // Windows MSVC (NASM include paths) and Android NDK builds, so we stay on `ring`.
-    #[allow(deprecated)]
-    let _ = rustls::crypto::ring::default_provider().install_default();
     let mut builder = ureq::Agent::config_builder()
+        .tls_config(crate::tls::config())
         .https_only(true)
         .timeout_connect(Some(Duration::from_secs(30)))
         .timeout_recv_response(Some(Duration::from_secs(60)));

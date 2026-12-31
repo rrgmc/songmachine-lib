@@ -53,7 +53,8 @@ tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 unic-langid = { version = "0.9.6", features = ["macros"] }
 # TLS via rustls with ring + bundled webpki-roots: avoids aws-lc-sys (which breaks on Windows
-# MSVC/NASM and Android NDK) and behaves the same on desktop, Android, and iOS.
+# MSVC/NASM and Android NDK) and behaves the same on desktop and Android. On iOS, sm-bank uses the
+# system's TLS instead; see its Cargo.toml.
 rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
 ureq = { version = "3.5.2", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
 windows = "0.62.2"

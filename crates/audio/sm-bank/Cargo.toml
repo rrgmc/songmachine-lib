@@ -12,10 +12,17 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-rustls = { workspace = true }
 sha1 = { workspace = true }
 sha2 = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
-ureq = { workspace = true }
 zip = { workspace = true }
+
+[target.'cfg(not(target_os = "ios"))'.dependencies]
+rustls = { workspace = true }
+ureq = { workspace = true }
+
+# On iOS, TLS is the system's (Security framework). An app with encryption of its own needs a French
+# declaration before the App Store offers it in France, so no such library may come in here.
+[target.'cfg(target_os = "ios")'.dependencies]
+ureq = { version = "3.5.2", default-features = false, features = ["native-tls-no-default"] }
