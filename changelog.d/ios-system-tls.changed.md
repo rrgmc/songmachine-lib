@@ -1,1 +1,0 @@
-- `sm-bank` downloads with the system's TLS on iOS, through the Security framework, instead of rustls and `ring`. An app that uses only the system's encryption needs no encryption documents for the App Store. Other platforms do not change. `sm-mirror` and `sm-range` still use rustls on iOS.
